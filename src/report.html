@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoLens · 算法性能实验</title>
+<style>
+*{box-sizing:border-box}
+:root{--blue:#4356e7;--mint:#008675;--ink:#18213c;--line:#e1e6ef;--dim:#606f86}
+body{margin:0;color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;background:#f5f7fb}
+button,select,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+button,select,.btn{border:1px solid var(--line);padding:9px 15px;border-radius:9px;background:white;font-size:14px;font-weight:550}
+button:hover,.btn:hover{border-color:var(--blue);color:var(--blue)}
+header{background:#151d37;color:white}
+main,.head{max-width:1200px;margin:auto;padding:0 28px}
+.head,.row,.group,.legend{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.head{min-height:72px;padding-block:12px}.brand{font-size:22px;font-weight:750;display:flex;gap:10px;align-items:center}
+.brand span{border-left:1px solid #4e566e;padding-left:14px;font-size:14px;color:#c9d5ea;font-weight:500}
+header button{border-color:#414c68;color:#e3ecff;background:#212d4b}header button:hover{color:#fff}
+h1,h2,h3,p{margin:0}h1{font-size:29px}h2{font-size:18px}p,small{color:var(--dim)}
+main{padding-block:30px}.title{margin-bottom:24px}.title p{margin-top:6px}
+.group{gap:5px;justify-content:flex-start;padding:5px;border:1px solid #dfe5ef;background:#ebeff6;border-radius:12px}
+.group button{background:none;border:0;color:var(--dim);padding:7px 13px}.group button.active{color:#263dbc;background:white;box-shadow:0 1px 4px #20296019}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:19px;margin:18px 0}
+article{background:white;box-shadow:0 2px 5px #11193604;border:1px solid var(--line);border-radius:17px;padding:23px;min-width:0}
+.legend{justify-content:flex-start;gap:19px;font-size:14px;margin:16px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.chart{width:100%;display:block;overflow:visible}.chart text{font:13px Consolas,monospace;fill:#65718a}.chart .hit{cursor:pointer}
+.small{font-size:13px;color:var(--dim)}.values{display:grid;grid-template-columns:1fr 1fr;margin-top:15px;gap:12px}
+.stat{background:#f5f7fc;padding:14px 17px;border-radius:10px}.stat b{font-size:23px;display:block;margin:4px 0}
+.stat small{display:block}#scale{accent-color:var(--blue)}label{cursor:pointer}
+.fit{border-bottom:1px solid var(--line);padding:17px 0}.fit strong{font-size:24px;line-height:1.85;display:block}
+.badge{background:#ffefe1;color:#a4550b;padding:3px 8px;border-radius:6px;font-size:12px}
+.note{background:#edf1ff;border-radius:10px;font-size:13px;color:#30499e;padding:14px;margin-top:16px}
+aside h3{margin:18px 0 7px;font-size:14px}
+aside a{display:block;padding:6px 0;font-size:14px;color:var(--blue)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;text-align:right;width:100%;font-variant-numeric:tabular-nums;margin-top:12px}
+th,td{padding:10px 12px;border-top:1px solid var(--line);white-space:nowrap}th{font-size:13px;font-weight:550;color:var(--dim)}
+td:first-child,th:first-child{text-align:left}tr.current{background:#f1f4ff}tbody tr{cursor:pointer}tbody tr:hover{background:#f3f7fd}
+footer{margin:18px 0;word-break:break-word}.title small{font-size:13px}.metric{font-size:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}main,.head{padding-inline:16px}article{padding:17px}.values{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.brand span{display:none}.group button{padding:6px 9px}.stat b{font-size:19px}.chart text{font-size:16px}}
+</style>
+<header><div class="head"><div class="brand"><svg viewBox="0 0 40 40" width="36" height="36"><rect fill="#5369ff" rx="11" width="40" height="40"/><path d="M9 28 16 14 22 22 31 9" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30" cy="29" r="3" fill="#85f1da"/></svg>AlgoLens<span>算法性能实验</span></div><button id="export">↓　导出测量数据</button></div></header>
+<main><div class="row title"><div><h1>算法增长曲线</h1><p id="summary"></p></div><div class="group" id="shapes"></div></div>
+<div class="grid"><article><div class="row"><div class="row"><h2>规模与开销</h2><select id="metric" aria-label="选择指标"></select></div><label class="small"><input type="checkbox" id="scale" checked> 对数纵轴</label></div>
+<div class="legend" id="legend"></div><div id="chart"></div><div class="row small"><span>点击图中数据点或下表切换规模</span><strong id="size"></strong></div>
+<div class="values" id="values"></div></article>
+<aside><article><h2>经验增长模型</h2><div id="fits"></div>
+<div class="note">按全部规模的中位数拟合。拟合接近或噪声较大时会提示不确定，有限测量不能证明渐近复杂度。</div>
+<h3>最大规模下最慢的测试输入</h3><div id="slowest"></div>
+<small>仅在本次所测分布中比较，点击可下载原始输入。</small></article></aside></div>
+<article><div class="row"><h2>测量明细</h2><span class="small" id="detail"></span></div><div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div></article>
+<footer class="small" id="footer"></footer></main>
+<script>
+'use strict';
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id), colors=['#4356e7','#008675'];
+const labels={us:['耗时','µs'],comparisons:['比较次数','次'],swaps:['交换次数','次'],rss:['进程峰值内存','KiB']};
+const fmt=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:3});
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const key=(s,i)=>'<span class="dot" style="background:'+colors[i]+'"></span>'+esc(s);
+let shape=data.shapes.includes('升序')?'升序':data.shapes[0], choice=data.sizes.length-1;
+$('summary').textContent=`${data.names.length} 个程序 · ${data.shapes.length} 种输入分布 · ${data.runs} 次测量，其中 ${data.checked} 次核对输出`;
+$('footer').textContent=data.compiler+'　·　-O2　·　种子 '+data.seed+'　·　'+data.series.slice(0,data.names.length).map(x=>x.name+' 使用'+x.clock).join('，')+'。进程计时含启动与读写，核心计时仅含 solve。RSS 为独立进程峰值的中位数，不等同于辅助空间。';
+for(const s of data.shapes){const b=document.createElement('button');b.textContent=s;b.onclick=()=>{shape=s;draw()};$('shapes').append(b)}
+for(const [m,[label]] of Object.entries(labels))if(data.series.every(s=>s.points.every(p=>p[m]!==null)))$('metric').add(new Option(label,m));
+$('slowest').innerHTML=data.names.map((name,i)=>{
+ const worst=data.series.filter(s=>s.name===name).sort((a,b)=>b.points.at(-1).us-a.points.at(-1).us)[0];
+ return `<a href="slowest_${i}.txt" download>↓ ${esc(name)} · ${esc(worst.shape)}　${fmt(worst.points.at(-1).us)} µs</a>`
+}).join('');
+function draw(){
+ const series=data.series.filter(s=>s.shape===shape),m=$('metric').value,[label,unit]=labels[m];
+ [...$('shapes').children].forEach((b,i)=>{b.classList.toggle('active',data.shapes[i]===shape);b.setAttribute('aria-pressed',data.shapes[i]===shape)});
+ $('legend').innerHTML=series.map((s,i)=>'<span>'+key(s.name,i)+'</span>').join('');
+ const all=series.flatMap(s=>s.points.map(p=>p[m])), log=$('scale').checked;
+ const transform=v=>log?Math.log10(1+v):v, max=Math.max(...all.map(transform),.01)*1.06;
+ const xs=data.sizes.map(n=>78+585*Math.log(n/data.sizes[0])/Math.log(data.sizes.at(-1)/data.sizes[0]));
+ const y=v=>270-245*transform(v)/max;
+ let svg='<svg class="chart" viewBox="0 0 690 317" role="img" aria-label="增长曲线">';
+ const tick=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>9999?(v/1e3).toFixed(1)+'k':Number(v.toPrecision(3));
+ for(let i=0;i<=5;i++){
+  let v=i*max/5,h=270-49*i;
+  svg+=`<path stroke="#e4e9f3" stroke-dasharray="4 4" d="M78 ${h}H666"/><text x="68" y="${h+5}" text-anchor="end">${tick(log?10**v-1:v)}</text>`;
+ }
+ svg+=`<path stroke="#aab9d5" stroke-dasharray="4 4" d="M${xs[choice]} 16V270"/>`;
+ series.forEach((s,i)=>{
+  const coords=s.points.map((p,j)=>xs[j]+','+y(p[m]));
+  svg+=`<polyline points="${coords.join(' ')}" stroke="${colors[i]}" stroke-width="3" fill="none" stroke-linecap="round" />`;
+  s.points.forEach((p,j)=>svg+=`<circle cx="${xs[j]}" cy="${y(p[m])}" r="${j===choice?6:4}" fill="white" stroke="${colors[i]}" stroke-width="3"/>`);
+ });
+ xs.forEach((x,j)=>{
+  if(j===0||j===xs.length-1||(x-xs[j-1]>49&&xs.at(-1)-x>45))svg+=`<text text-anchor="middle" x="${x}" y="295">${data.sizes[j]}</text>`;
+  svg+=`<rect class="hit" data-j="${j}" x="${x-20}" y="8" width="40" height="280" fill="transparent"><title>n = ${data.sizes[j]}</title></rect>`;
+ });
+ $('chart').innerHTML=svg+'</svg>';
+ $('size').textContent='n = '+fmt(data.sizes[choice]);
+ $('values').innerHTML=series.map((s,i)=>{
+  const p=s.points[choice],prev=s.points[choice-1]?.[m],delta=prev?`较前一规模 × ${(p[m]/prev).toFixed(2)}`:'';
+  return `<div class="stat">${key(s.name,i)}<b>${fmt(p[m])} ${unit}</b><small>${m==='us'?'范围 '+fmt(Math.min(...p.times))+' – '+fmt(Math.max(...p.times))+' µs':delta}</small></div>`
+ }).join('');
+ $('fits').innerHTML=series.map((s,i)=>{
+  const f=s.fit[m],unclear=f.uncertain||m==='rss';
+  return `<div class="fit">${key(s.name,i)}<strong>${m==='rss'?'仅展示实测值':f.name}</strong><div class="row small">${f.r2!==null&&m!=='rss'?'R² = '+f.r2:''}${unclear?'<span class="badge">不宜推断阶数</span>':''}</div></div>`
+ }).join('');
+ $('detail').textContent=`${shape} · ${label}（${unit}） · 每组 ${data.repeat} 次取中位数 · 横轴按 log n，纵轴${log?'按 log₁₀(1 + y)':'为线性刻度'}`;
+ $('thead').innerHTML='<tr><th>规模 n</th>'+series.map(s=>'<th>'+esc(s.name)+'</th>').join('')+(series.length===2?'<th>前者 / 后者</th>':'')+'</tr>';
+ $('tbody').innerHTML=data.sizes.map((n,j)=>{
+   const v=series.map(s=>s.points[j][m]),ok=series.length===2&&v[1]&&!(m==='us'&&series[0].clock!==series[1].clock);
+   return `<tr data-j="${j}" class="${j===choice?'current':''}"><td>${fmt(n)}</td>${v.map(x=>'<td>'+fmt(x)+'</td>').join('')}${series.length===2?'<td>'+(ok?(v[0]/v[1]).toFixed(2)+' ×':'—')+'</td>':''}</tr>`
+ }).join('');
+}
+$('scale').onchange=$('metric').onchange=draw;
+document.onclick=e=>{const el=e.target.closest('[data-j]');if(el){choice=+el.dataset.j;draw()}};
+$('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='AlgoLens.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+draw();
+</script></html>
