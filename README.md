@@ -81,10 +81,8 @@ python3 -m unittest -v
 
 WSL 下 14 项测试通过，包括四个大规模参考解逐一对照全部 27,221 个小输入、跨组状态、异常格式、失败复现、合成曲线、计数公式、计时口径、异常退出和超时。R² 小于 0.95 时显示「信号不足」。内置 C++ 示例为本项目实现，进程 RSS 来自 GNU time，图表用原生 SVG 绘制。排序和求和演示沿用 v0.1.0 的测量数据，未追溯添加当时没有执行的预检。
 
-### 浏览器验收与协作记录
+### 浏览器验收
 
 在 Windows 端可以执行 `python scripts/check-paths.py` 验证项目外中文和空格路径。脚本在仓库同级临时文件夹创建测试用的求和源码和生成器，经 WSL 编译并预检，报告保存在 out。另已实测从项目外直接选择原版 CounterLab 的 window.cpp，预检 21,324 组均通过。
 
 日常使用不依赖浏览器自动化。可选验收脚本需要 Chrome、Node.js 22 和 Playwright。安装 `npm install --no-save --package-lock=false playwright@1.62.1` 后执行 `node scripts/check-ui.cjs`。加 `--capture` 会更新 README 的实际截图。
-
-OpenAI 编程智能体 参与了反例预检、C++ 性能测量的设计与实现，也协助编写测试、生成截图和整理文档。
