@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoLens · 失败用例</title>
+<style>
+/*COUNTER_CSS*/
+*{box-sizing:border-box}body{margin:0;color:#192744;background:#f5f7fb;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+.shell{width:min(1130px,94%);margin:auto}
+.top{background:#151d37;color:white;padding:17px 0}.top .shell,.spread,.links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top .shell,.spread{justify-content:space-between}.top b{font-size:21px}.top span{font-size:14px;color:#bdcce7}
+h1{font-size:26px;margin:0}h2{margin:0}p{margin:5px 0 0;color:#5d6a81}
+.caption{margin:26px 0 21px}#status{border-radius:8px;background:#ffebdf;color:#b63c29;padding:6px 13px;font-size:14px}
+.summary{padding:22px;background:white;border:1px solid #dbe2f0;border-radius:16px}
+.io{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.io a,.links a{color:#3758c7;font-weight:550;text-decoration:none;font-size:14px}
+pre{font:16px/1.55 Consolas,monospace;padding:12px 16px;margin:7px 0 0;min-height:72px;max-height:175px;overflow:auto;border-radius:8px;color:#274068;background:#f3f6fd;white-space:pre-wrap;overflow-wrap:anywhere}
+#expected{background:#e6f7ef;color:#05765b}#actual{background:#ffede7;color:#bb3f23}
+.links{margin-top:12px}.summary small{color:#52617b}
+.replay-body{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:18px;margin-bottom:34px}
+#replay h2{font-size:18px}#replay .spread{margin:22px 0 13px}
+#replay .player{box-shadow:none}#replay .stage{min-height:216px}
+#replay aside p{margin-top:12px;font-size:14px;line-height:1.85}#replay aside h3{font-size:17px;margin:6px 0}
+#replay aside label{display:block;color:#485879}#replay .select-mode{appearance:auto;padding-right:10px}
+#replay #hint{font-size:13px;color:#64768f;margin-top:17px;padding-top:14px;border-top:1px solid #e2e8f2}
+#replay .controls button{font-size:17px;width:auto;padding:5px}#replay .controls #jump{font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:820px){.replay-body{grid-template-columns:1fr}.io{grid-template-columns:1fr}.summary{padding:15px}pre{min-height:44px}}
+</style>
+<header class="top"><div class="shell"><b>AlgoLens　×　CounterLab</b><span id="stage"></span></div></header>
+<main class="shell">
+<div class="spread caption"><div><h1 id="title"></h1><p id="reason"></p></div><strong id="status">已停止性能评测</strong></div>
+<section class="summary">
+<div class="io"><div><a href="failure.txt" download>↓　复现输入</a><pre id="input"></pre></div>
+<div><a href="expected.txt" download>↓　参考输出</a><pre id="expected"></pre></div>
+<div><a href="actual.txt" download>↓　程序输出</a><pre id="actual"></pre></div></div>
+<div class="links"><small id="note"></small><a href="case.json" id="case" download hidden>下载反例 JSON</a></div>
+</section>
+<section id="replay" hidden>
+<div class="spread"><h2>反例回放</h2><span id="topic"></span></div>
+<div class="replay-body">
+<div class="card player"><div class="stage">
+<div class="line split"><b>内置算法模拟</b><div class="position">步骤 <b id="current"></b> / <span id="total"></span></div></div>
+<div id="scene"></div></div>
+<div class="comparison"><table><thead><tr><th>写法</th><th id="stateTitle"></th><th id="outputTitle"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="controls"><button id="prev" aria-label="上一步">◀</button><button id="next" aria-label="下一步">▶</button><input type="range" id="timeline" aria-label="回放步骤" min="0"><button id="jump">定位分歧</button></div>
+</div>
+<aside class="summary"><label for="mode">模拟写法</label><select class="select-mode" id="mode"></select>
+<p id="match"></p><h3 id="diagnosis"></h3><p id="explain"></p>
+<p id="hint">上方是 C++ 实测输出。下方只回放内置算法，即使输出相同，也不能据此断定源程序使用了相同逻辑。</p></aside>
+</div></section></main>
+<script>
+/*COUNTER_JS*/
+</script>
+<script>
+const failure=/*FAILURE*/null;
+const $=id=>document.getElementById(id);
+$('stage').textContent=failure.stage;
+$('title').textContent=failure.name+' 未通过检查';
+$('reason').textContent=failure.reason;
+for(const k of ['input','expected','actual'])$(k).textContent=failure[k]||'（无输出）';
+$('note').textContent=failure.truncated?'仅预览前 512 个字符，点击标题下载完整文本。':'点击标题可下载复现材料。';
+if(failure.case){
+  const {topic,input,actual}=failure.case, info=Lab.topics[topic];
+  $('case').hidden=$('replay').hidden=false;
+  $('topic').textContent=info.name;
+  $('stateTitle').innerHTML=View.headings[topic][0];$('outputTitle').textContent=View.headings[topic][1];
+  const modes=Object.keys(info.modes),same=r=>JSON.stringify(r.actual.answer)===JSON.stringify(actual);
+  for(const m of modes)$('mode').add(new Option(info.modes[m][0],m));
+  $('mode').value=modes.find(m=>same(Lab.compare(topic,m,input)))||'correct';
+  let result,step;
+  function draw(i){
+    const last=result.actual.steps.length-1;
+    step=Math.max(0,Math.min(i,last));
+    $('current').textContent=step+1;$('total').textContent=last+1;
+    $('timeline').max=last;$('timeline').value=step;$('timeline').disabled=!last;
+    $('timeline').style.setProperty('--pct',(last?100*step/last:100)+'%');
+    $('scene').innerHTML=View.scene(result,step);$('rows').innerHTML=View.rows(result,step);
+    $('prev').disabled=step===0;$('next').disabled=step===last;$('jump').disabled=!result.failed;
+  }
+  function update(){
+    result=Lab.compare(topic,$('mode').value,input);
+    $('match').textContent=same(result)?'该写法在本例中产生了同样的错误输出。':'这项模拟与程序实测输出不同。';
+    const [title,why]=View.diagnosis(result);
+    $('diagnosis').textContent='模拟结果 · '+title;$('explain').textContent=why;
+    draw(result.failed?result.first:result.actual.steps.length-1);
+  }
+  $('mode').onchange=update;$('timeline').oninput=e=>draw(Number(e.target.value));
+  $('prev').onclick=()=>draw(step-1);$('next').onclick=()=>draw(step+1);$('jump').onclick=()=>draw(result.first);
+  update();
+}
+</script></html>

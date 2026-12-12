@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoLens · 从反例到性能</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#19233c;--blue:#3858d8;--muted:#61708a;--green:#00846c;--edge:#dee4ee}
+body{font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f4f6fa;color:var(--ink)}
+header{background:white;border-bottom:1px solid var(--edge)}
+main,.bar{width:min(1136px,93%);margin:auto}
+.row,.bar,.brand,nav,.io,.facts,.options{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bar,.row{justify-content:space-between}.bar{padding:17px 0}.brand{font-size:22px;letter-spacing:-.8px;font-weight:750;gap:10px}.brand span{color:#70809d;font-size:15px;font-weight:550;letter-spacing:.1px}
+nav{gap:22px}a{text-decoration:none;font-size:14px;font-weight:600;color:var(--blue)}nav a{color:#475776}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:31px;line-height:1.4;margin:28px 0 7px}p,small{color:var(--muted)}small{font-size:13px}h2{font-size:19px}h3{font-size:15px}
+.grid{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin:23px 0 18px}
+article,section{background:white;border:1px solid var(--edge);border-radius:17px;padding:22px 25px;min-width:0}
+.badge{font-size:12px;font-weight:650;padding:4px 10px;border-radius:6px;color:var(--green);background:#e0f5ed}.error{background:#ffebe5;color:#c04932}
+code{font:normal 16px/1.55 Consolas,monospace;font-variant-ligatures:none}
+.snippet{display:block;background:#182642;color:#e1eaff;padding:15px;margin:17px 0 13px;border-radius:9px;font-size:clamp(13px,1.3vw,17px);white-space:pre;overflow:auto}
+mark{background:#274d56;color:#9af7ce;font-weight:bold;border-radius:4px;padding:2px 4px}
+article:first-child mark{background:#633e49;color:#ffb5a1}
+article p{font-size:14px}.io{margin:12px 0 18px;gap:10px}
+.io span{display:flex;gap:9px;align-items:center;padding:6px 10px;background:#f2f5fa;border-radius:7px;font-size:13px;color:#46536d}
+.io span b{font-size:16px;color:var(--ink)}.io span code{font-size:15px}
+.io .bad{background:#fff0ed;color:#b24835}
+article{display:flex;flex-direction:column}article a{margin-top:auto}
+select,button{border:1px solid #d6deed;border-radius:8px;background:white;padding:8px 12px;color:#334262;cursor:pointer;font:550 14px "Segoe UI","Microsoft YaHei",sans-serif}
+.options{gap:6px}.options button{border:0;padding:9px 13px}.options .active{background:#e9eeff;color:var(--blue)}
+.choice{margin:21px 0 17px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}input{width:100%;accent-color:var(--blue);margin:0}
+.choice strong{min-width:151px;text-align:right;font:600 16px Consolas,monospace}
+.graph{display:grid;grid-template-columns:minmax(0,1fr) 208px;align-items:center;gap:32px}
+.track{background:#f0f3f9;border-radius:5px;height:14px;margin-top:7px;overflow:hidden}.track div{border-radius:5px;background:#657af0;min-width:2px;height:100%}
+#fBar{background:var(--green)}.measure+.measure{margin-top:16px}.measure b{font-size:18px}
+.factor{padding:18px 10px;border-radius:12px;background:#edf2ff;text-align:center;color:#2f4db6}
+.factor b{font-size:28px;display:block}.factor small{color:#4661bd}
+.note{padding-top:16px;margin-top:20px;border-top:1px solid var(--edge);font-size:13px}
+footer{margin:19px 0 40px;color:var(--muted);font-size:14px}
+details{background:white;border:1px solid var(--edge);padding:14px 22px;border-radius:14px}
+summary{cursor:pointer;color:#293b5d;font-weight:bold}details p{margin-top:12px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}.graph{grid-template-columns:1fr;gap:18px}.bar{gap:8px}nav{gap:14px}.choice{grid-template-columns:auto 1fr}.choice input{grid-column:1/-1;grid-row:2}h1{font-size:24px}.options{flex-wrap:wrap}article,section{padding:17px}.io{gap:5px}h2{font-size:17px}.factor{padding:8px}.row{gap:8px}}
+</style>
+<header><div class="bar"><div class="brand"><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#405ee4"/><path d="M9 28 16 14 22 22 31 9" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30" cy="29" r="3" fill="#85f1da"/></svg>AlgoLens<span>×　CounterLab</span></div>
+<nav><a href="demo/index.html">排序实验</a><a href="demo/sum/index.html">求和实验</a><a href="#guide">接入我的 C++ 程序 ↓</a></nav></div></header>
+<main><h1>一个等号，怎样影响滑动窗口？</h1>
+<p>用一个真实失败用例定位边界错误。修正后，再让单调队列和逐窗扫描处理同一批输入。</p>
+<div class="grid">
+<article>
+<div class="row"><h2>01　队首晚一步过期</h2><span class="badge error">未通过预检</span></div>
+<code class="snippet">while (!q.empty() &amp;&amp; q.front() <mark>&lt;</mark> i - k)
+    q.pop_front();</code>
+<p id="fail"></p><div class="io" id="io"></div>
+<a href="demo/failure/index.html">回放反例与下载输入　→</a>
+</article>
+<article>
+<div class="row"><h2>02　及时移除过期下标</h2><span class="badge">已通过预检</span></div>
+<code class="snippet">while (!q.empty() &amp;&amp; q.front() <mark>&lt;=</mark> i - k)
+    q.pop_front();</code>
+<p>下标 i − k 已在窗口左边界之外。修正后的单调队列与逐窗扫描各自通过同一套小规模用例。</p>
+<div class="io"><span>每份程序核对 <b id="count"></b> 组</span><span>计时 <b id="runs"></b> 次</span></div>
+<a href="demo/window/index.html">查看增长曲线与测量明细　→</a>
+</article></div>
+<section><div class="row"><h2>03　同样的输出，多少次比较？</h2>
+<div class="options"><select id="shape" aria-label="数据分布"></select><button id="cmp" class="active">比较次数</button><button id="time">核心耗时</button></div></div>
+<div class="choice"><label for="size">输入规模</label><input id="size" type="range" min="0"><strong id="n"></strong></div>
+<div class="graph"><div>
+<div class="measure"><div class="row"><h3>逐窗扫描</h3><b id="slow"></b></div><div class="track"><div id="sBar"></div></div></div>
+<div class="measure"><div class="row"><h3>单调队列</h3><b id="fast"></b></div><div class="track"><div id="fBar"></div></div></div></div>
+<div class="factor"><small>逐窗扫描 / 单调队列</small><b id="ratio"></b></div>
+</div><p id="why" class="note"></p></section>
+<footer><details id="guide"><summary>怎样测试自己的程序？</summary><p>在 Windows 中双击同目录的 <code>lab.cmd</code>。选择题型与可信的 C++ 源码，点击「开始实验」。使用本机 Python 和 WSL Ubuntu 24.04，运行后自动打开报告。内置四题首行都读组数 T，每组输出一行。可先点击「载入错误示例」试运行。</p><p>其他题目可使用自定义 Python 生成器提供标准输入和答案。所有测量在本地运行，源码没有上传。请勿打开不信任的程序。计时结果受环境影响，有限样本不能证明复杂度。</p></details>
+<p style="margin-top:12px">上方展示一次已保存的实测。示意代码只突出比较条件，完整 C++ 实现包含队列判空。</p></footer>
+</main>
+<script>
+const exp={"failure": {"status": "failed", "stage": "正确性检查", "name": "late", "reason": "第 6 组输出不符，单独重跑得到同一错误。", "case": {"topic": "window", "input": {"a": [0, 1], "k": 1}, "expected": [0, 1], "actual": [0, 0]}, "input": "1\n2 1 0 1\n", "expected": "0 1", "actual": "0 0", "truncated": false}, "window": {"status": "completed", "task": "window", "preflight": [{"count": 21324, "domain": "长度 1–7，元素取 0、1、2，遍历全部合法窗口大小", "title": "滑动窗口最小值"}, {"count": 21324, "domain": "长度 1–7，元素取 0、1、2，遍历全部合法窗口大小", "title": "滑动窗口最小值"}], "names": ["window", "scan"], "sizes": [256, 512, 1024, 2048, 4096, 8192], "repeat": 3, "seed": 20261212, "shapes": ["随机整数", "升序", "降序", "重复台阶"], "series": [{"name": "window", "shape": "随机整数", "points": [{"n": 256, "times": [19.016, 14.217, 14.267], "us": 14.267, "comparisons": 493, "swaps": 0, "rss": 3712}, {"n": 512, "times": [20.67, 19.496, 16.21], "us": 19.496, "comparisons": 1008, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [28.093, 29.656, 28.865], "us": 28.865, "comparisons": 2030, "swaps": 0, "rss": 3712}, {"n": 2048, "times": [72.818, 52.269, 60.525], "us": 60.525, "comparisons": 4069, "swaps": 0, "rss": 3840}, {"n": 4096, "times": [115.038, 83.428, 97.485], "us": 97.485, "comparisons": 8170, "swaps": 0, "rss": 3840}, {"n": 8192, "times": [225.316, 219.145, 230.195], "us": 225.316, "comparisons": 16362, "swaps": 0, "rss": 3840}], "clock": "核心计时", "fit": {"us": {"name": "n log n", "r2": 0.99528, "uncertain": true}, "comparisons": {"name": "n", "r2": 0.99999, "uncertain": true}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "scan", "shape": "随机整数", "points": [{"n": 256, "times": [17.453, 18.696, 25.088], "us": 18.696, "comparisons": 12159, "swaps": 0, "rss": 3712}, {"n": 512, "times": [88.998, 84.731, 70.343], "us": 84.731, "comparisons": 48895, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [286.032, 285.721, 438.369], "us": 286.032, "comparisons": 196095, "swaps": 0, "rss": 3584}, {"n": 2048, "times": [1267.149, 1189.762, 1283.89], "us": 1267.149, "comparisons": 785407, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [4971.191, 5029.258, 4968.785], "us": 4971.191, "comparisons": 3143679, "swaps": 0, "rss": 3712}, {"n": 8192, "times": [21176.312, 20254.738, 21882.214], "us": 21176.312, "comparisons": 12578815, "swaps": 0, "rss": 3712}], "clock": "核心计时", "fit": {"us": {"name": "n²", "r2": 0.9997, "uncertain": false}, "comparisons": {"name": "n²", "r2": 1.0, "uncertain": false}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "window", "shape": "升序", "points": [{"n": 256, "times": [7.624, 7.334, 8.726], "us": 7.624, "comparisons": 255, "swaps": 0, "rss": 3584}, {"n": 512, "times": [10.79, 10.059, 10.61], "us": 10.61, "comparisons": 511, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [17.323, 24.016, 17.754], "us": 17.754, "comparisons": 1023, "swaps": 0, "rss": 3584}, {"n": 2048, "times": [40.196, 24.126, 28.584], "us": 28.584, "comparisons": 2047, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [67.298, 41.81, 45.476], "us": 45.476, "comparisons": 4095, "swaps": 0, "rss": 3840}, {"n": 8192, "times": [123.844, 76.936, 76.765], "us": 76.936, "comparisons": 8191, "swaps": 0, "rss": 3840}], "clock": "核心计时", "fit": {"us": {"name": "n", "r2": 0.99224, "uncertain": false}, "comparisons": {"name": "n", "r2": 1.0, "uncertain": true}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "scan", "shape": "升序", "points": [{"n": 256, "times": [23.144, 23.795, 21.621], "us": 23.144, "comparisons": 12159, "swaps": 0, "rss": 3584}, {"n": 512, "times": [71.044, 70.974, 90.391], "us": 71.044, "comparisons": 48895, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [367.836, 439.125, 291.983], "us": 367.836, "comparisons": 196095, "swaps": 0, "rss": 3712}, {"n": 2048, "times": [1305.561, 1204.941, 1168.682], "us": 1204.941, "comparisons": 785407, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [5138.125, 5272.64, 6399.781], "us": 5272.64, "comparisons": 3143679, "swaps": 0, "rss": 3712}, {"n": 8192, "times": [20852.761, 20055.442, 19982.544], "us": 20055.442, "comparisons": 12578815, "swaps": 0, "rss": 3712}], "clock": "核心计时", "fit": {"us": {"name": "n²", "r2": 0.9998, "uncertain": false}, "comparisons": {"name": "n²", "r2": 1.0, "uncertain": false}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "window", "shape": "降序", "points": [{"n": 256, "times": [6.963, 6.312, 6.312], "us": 6.312, "comparisons": 255, "swaps": 0, "rss": 3584}, {"n": 512, "times": [7.584, 8.085, 7.794], "us": 7.794, "comparisons": 511, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [18.345, 14.498, 13.586], "us": 14.498, "comparisons": 1023, "swaps": 0, "rss": 3712}, {"n": 2048, "times": [17.644, 18.606, 18.184], "us": 18.184, "comparisons": 2047, "swaps": 0, "rss": 3840}, {"n": 4096, "times": [60.564, 31.479, 31.79], "us": 31.79, "comparisons": 4095, "swaps": 0, "rss": 3840}, {"n": 8192, "times": [59.723, 69.512, 74.13], "us": 69.512, "comparisons": 8191, "swaps": 0, "rss": 3712}], "clock": "核心计时", "fit": {"us": {"name": "n log n", "r2": 0.99358, "uncertain": true}, "comparisons": {"name": "n", "r2": 1.0, "uncertain": true}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "scan", "shape": "降序", "points": [{"n": 256, "times": [17.703, 17.984, 24.176], "us": 17.984, "comparisons": 12159, "swaps": 0, "rss": 3712}, {"n": 512, "times": [70.784, 70.023, 110.92], "us": 70.784, "comparisons": 48895, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [269.44, 327.921, 286.492], "us": 286.492, "comparisons": 196095, "swaps": 0, "rss": 3584}, {"n": 2048, "times": [1248.704, 1192.487, 1206.123], "us": 1206.123, "comparisons": 785407, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [6603.931, 4952.274, 5060.879], "us": 5060.879, "comparisons": 3143679, "swaps": 0, "rss": 3712}, {"n": 8192, "times": [22757.846, 24164.347, 21919.249], "us": 22757.846, "comparisons": 12578815, "swaps": 0, "rss": 3712}], "clock": "核心计时", "fit": {"us": {"name": "n²", "r2": 0.99895, "uncertain": false}, "comparisons": {"name": "n²", "r2": 1.0, "uncertain": false}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "window", "shape": "重复台阶", "points": [{"n": 256, "times": [12.544, 10.66, 13.576], "us": 12.544, "comparisons": 468, "swaps": 0, "rss": 3584}, {"n": 512, "times": [12.153, 9.809, 9.638], "us": 9.809, "comparisons": 943, "swaps": 0, "rss": 3712}, {"n": 1024, "times": [17.984, 17.343, 15.82], "us": 17.343, "comparisons": 1894, "swaps": 0, "rss": 3584}, {"n": 2048, "times": [27.782, 36.579, 27.091], "us": 27.782, "comparisons": 3796, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [69.892, 44.594, 65.223], "us": 65.223, "comparisons": 7599, "swaps": 0, "rss": 3840}, {"n": 8192, "times": [205.008, 76.575, 70.082], "us": 76.575, "comparisons": 15206, "swaps": 0, "rss": 3840}], "clock": "核心计时", "fit": {"us": {"name": "信号不足", "r2": 0.9005, "uncertain": true}, "comparisons": {"name": "n", "r2": 1.0, "uncertain": true}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "scan", "shape": "重复台阶", "points": [{"n": 256, "times": [20.439, 23.094, 24.196], "us": 23.094, "comparisons": 12159, "swaps": 0, "rss": 3712}, {"n": 512, "times": [71.766, 71.805, 69.872], "us": 71.766, "comparisons": 48895, "swaps": 0, "rss": 3584}, {"n": 1024, "times": [286.502, 326.819, 351.766], "us": 326.819, "comparisons": 196095, "swaps": 0, "rss": 3584}, {"n": 2048, "times": [1210.942, 1207.886, 1282.217], "us": 1210.942, "comparisons": 785407, "swaps": 0, "rss": 3712}, {"n": 4096, "times": [5569.793, 5382.316, 5895.959], "us": 5569.793, "comparisons": 3143679, "swaps": 0, "rss": 3840}, {"n": 8192, "times": [20109.55, 19848.359, 21674.273], "us": 20109.55, "comparisons": 12578815, "swaps": 0, "rss": 3712}], "clock": "核心计时", "fit": {"us": {"name": "n²", "r2": 0.99919, "uncertain": false}, "comparisons": {"name": "n²", "r2": 1.0, "uncertain": false}, "swaps": {"name": "近似平坦", "r2": null, "uncertain": true}, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}], "checked": 144, "runs": 144, "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"}};
+const $=id=>document.getElementById(id), fmt=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:3});
+const d=exp.window,r=exp.failure;
+$('count').textContent=fmt(d.preflight[0].count);$('runs').textContent=d.runs;
+$('fail').textContent=r.reason+'数组 ['+r.case.input.a.join(', ')+'] 的窗口大小是 '+r.case.input.k+'，第二个窗口已经不含第一个数。';
+for(const [label,key] of [['参考','expected'],['待测','actual']]){
+  const el=document.createElement('span');el.className=key==='actual'?'bad':'';
+  el.textContent=label+'　[ '+r.case[key].join(', ')+' ]';$('io').append(el);
+}
+d.shapes.forEach(s=>$('shape').add(new Option(s,s)));
+$('shape').value='升序';$('size').max=d.sizes.length-1;$('size').value=d.sizes.length-1;
+let m='comparisons';
+function draw(){
+ const i=+$('size').value,n=d.sizes[i],k=Math.max(1,Math.floor(n/4));
+ const [fast,slow]=d.series.filter(s=>s.shape===$('shape').value).map(s=>s.points[i][m]);
+ const unit=m==='us'?' µs':' 次';
+ $('n').textContent='n = '+n+'   k = '+k;
+ $('slow').textContent=fmt(slow)+unit;$('fast').textContent=fmt(fast)+unit;
+ $('sBar').style.width=slow/Math.max(fast,slow)*100+'%';$('fBar').style.width=fast/Math.max(fast,slow)*100+'%';
+ $('ratio').textContent=fmt(+(slow/fast).toFixed(2))+' ×';
+ $('why').textContent=m==='us'?'实测 solve 函数耗时，每组重复 '+d.repeat+' 次取中位数，包含计数开销。横条按比例显示，最短保留 2 像素。':
+ '扫描 '+fmt(n-k+1)+' 个窗口，每窗比较 '+fmt(k-1)+' 次。单调队列中，每个下标只入队一次、最多出队一次。这里仅统计候选数值的大小比较，横条最短保留 2 像素。';
+ $('cmp').classList.toggle('active',m==='comparisons');$('time').classList.toggle('active',m==='us');
+ document.querySelector('section h2').textContent=m==='us'?'03　同样的输出，耗时多少？':'03　同样的输出，多少次比较？';
+}
+$('size').oninput=$('shape').onchange=draw;
+$('cmp').onclick=()=>{m='comparisons';draw()};$('time').onclick=()=>{m='us';draw()};
+document.querySelector('a[href="#guide"]').onclick=()=>{$('guide').open=true};
+draw();
+</script></html>

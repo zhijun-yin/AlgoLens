@@ -37,8 +37,15 @@ td:first-child,th:first-child{text-align:left}tr.current{background:#f1f4ff}tbod
 footer{margin:18px 0;word-break:break-word}.title small{font-size:13px}.metric{font-size:14px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}main,.head{padding-inline:16px}article{padding:17px}.values{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.brand span{display:none}.group button{padding:6px 9px}.stat b{font-size:19px}.chart text{font-size:16px}}
 </style>
+<style>
+#gate{border:1px solid #bdded5;background:#ecf8f4;border-radius:13px;padding:15px 20px;margin-bottom:17px;color:#086a59;display:flex;align-items:center;justify-content:space-between;gap:15px;font-size:14px;flex-wrap:wrap}
+#gate small{font-size:13px;color:#367568}
+#gate[hidden]{display:none}
+#gate.warning{background:#fff5e8;color:#945319;border-color:#f2d2ab}
+</style>
 <header><div class="head"><div class="brand"><svg viewBox="0 0 40 40" width="36" height="36"><rect fill="#5369ff" rx="11" width="40" height="40"/><path d="M9 28 16 14 22 22 31 9" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30" cy="29" r="3" fill="#85f1da"/></svg>AlgoLens<span>算法性能实验</span></div><button id="export">↓　导出测量数据</button></div></header>
 <main><div class="row title"><div><h1>算法增长曲线</h1><p id="summary"></p></div><div class="group" id="shapes"></div></div>
+<div id="gate" hidden><b id="validation"></b><small id="domain"></small></div>
 <div class="grid"><article><div class="row"><div class="row"><h2>规模与开销</h2><select id="metric" aria-label="选择指标"></select></div><label class="small"><input type="checkbox" id="scale" checked> 对数纵轴</label></div>
 <div class="legend" id="legend"></div><div id="chart"></div><div class="row small"><span>点击图中数据点或下表切换规模</span><strong id="size"></strong></div>
 <div class="values" id="values"></div></article>
@@ -50,13 +57,20 @@ footer{margin:18px 0;word-break:break-word}.title small{font-size:13px}.metric{f
 <footer class="small" id="footer"></footer></main>
 <script>
 'use strict';
-const data={"names": ["sum"], "sizes": [500, 2000, 8000, 32000], "repeat": 3, "seed": 20261212, "shapes": ["随机整数", "全为一"], "series": [{"name": "sum", "shape": "随机整数", "points": [{"n": 500, "times": [5091.82, 4892.862, 5069.924], "us": 5069.924, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 2000, "times": [5182.528, 4531.809, 5132.871], "us": 5132.871, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 8000, "times": [7053.953, 6741.131, 6188.947], "us": 6741.131, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 32000, "times": [13744.258, 14332.192, 15402.287], "us": 14332.192, "comparisons": null, "swaps": null, "rss": 3456}], "clock": "进程计时", "fit": {"us": {"name": "n log n", "r2": 0.99901, "uncertain": true}, "comparisons": null, "swaps": null, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "sum", "shape": "全为一", "points": [{"n": 500, "times": [8636.87, 5574.974, 5383.279], "us": 5574.974, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 2000, "times": [4145.789, 3913.68, 3972.45], "us": 3972.45, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 8000, "times": [5759.643, 5774.992, 6658.885], "us": 5774.992, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 32000, "times": [9126.195, 8560.125, 9798.228], "us": 9126.195, "comparisons": null, "swaps": null, "rss": 3456}], "clock": "进程计时", "fit": {"us": {"name": "n log n", "r2": 0.88815, "uncertain": true}, "comparisons": null, "swaps": null, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}], "checked": 24, "runs": 24, "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"};
+const data={"names": ["sum"], "sizes": [500, 2000, 8000, 32000], "repeat": 3, "seed": 20261212, "shapes": ["随机整数", "全为一"], "series": [{"name": "sum", "shape": "随机整数", "points": [{"n": 500, "times": [5091.82, 4892.862, 5069.924], "us": 5069.924, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 2000, "times": [5182.528, 4531.809, 5132.871], "us": 5132.871, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 8000, "times": [7053.953, 6741.131, 6188.947], "us": 6741.131, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 32000, "times": [13744.258, 14332.192, 15402.287], "us": 14332.192, "comparisons": null, "swaps": null, "rss": 3456}], "clock": "进程计时", "fit": {"us": {"name": "n log n", "r2": 0.99901, "uncertain": true}, "comparisons": null, "swaps": null, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}, {"name": "sum", "shape": "全为一", "points": [{"n": 500, "times": [8636.87, 5574.974, 5383.279], "us": 5574.974, "comparisons": null, "swaps": null, "rss": 3584}, {"n": 2000, "times": [4145.789, 3913.68, 3972.45], "us": 3972.45, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 8000, "times": [5759.643, 5774.992, 6658.885], "us": 5774.992, "comparisons": null, "swaps": null, "rss": 3456}, {"n": 32000, "times": [9126.195, 8560.125, 9798.228], "us": 9126.195, "comparisons": null, "swaps": null, "rss": 3456}], "clock": "进程计时", "fit": {"us": {"name": "信号不足", "r2": 0.88815, "uncertain": true}, "comparisons": null, "swaps": null, "rss": {"name": "近似平坦", "r2": null, "uncertain": true}}}], "checked": 24, "runs": 24, "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"};
 const $=id=>document.getElementById(id), colors=['#4356e7','#008675'];
 const labels={us:['耗时','µs'],comparisons:['比较次数','次'],swaps:['交换次数','次'],rss:['进程峰值内存','KiB']};
 const fmt=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:3});
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const key=(s,i)=>'<span class="dot" style="background:'+colors[i]+'"></span>'+esc(s);
 let shape=data.shapes.includes('升序')?'升序':data.shapes[0], choice=data.sizes.length-1;
+if(data.preflight?.length){
+ const check=data.preflight[0];
+ $('gate').hidden=false;
+ $('gate').classList.toggle('warning',!check.count);
+ $('validation').textContent=check.count?'✓ '+check.title+' · 每份程序通过 '+fmt(check.count)+' 组预检':'缺少参考答案，未执行小规模核对';
+ $('domain').textContent=check.domain;
+}
 $('summary').textContent=`${data.names.length} 个程序 · ${data.shapes.length} 种输入分布 · ${data.runs} 次测量，其中 ${data.checked} 次核对输出`;
 $('footer').textContent=data.compiler+'　·　-O2　·　种子 '+data.seed+'　·　'+data.series.slice(0,data.names.length).map(x=>x.name+' 使用'+x.clock).join('，')+'。进程计时含启动与读写，核心计时仅含 solve。RSS 为独立进程峰值的中位数，不等同于辅助空间。';
 for(const s of data.shapes){const b=document.createElement('button');b.textContent=s;b.onclick=()=>{shape=s;draw()};$('shapes').append(b)}
@@ -97,7 +111,7 @@ function draw(){
  }).join('');
  $('fits').innerHTML=series.map((s,i)=>{
   const f=s.fit[m],unclear=f.uncertain||m==='rss';
-  return `<div class="fit">${key(s.name,i)}<strong>${m==='rss'?'仅展示实测值':f.name}</strong><div class="row small">${f.r2!==null&&m!=='rss'?'R² = '+f.r2:''}${unclear?'<span class="badge">不宜推断阶数</span>':''}</div></div>`
+  return `<div class="fit">${key(s.name,i)}<strong>${m==='rss'?'仅展示实测值':f.r2!==null&&f.r2<.95?'信号不足':esc(f.name)}</strong><div class="row small">${f.r2!==null&&m!=='rss'?'R² = '+f.r2:''}${unclear?'<span class="badge">不宜推断阶数</span>':''}</div></div>`
  }).join('');
  $('detail').textContent=`${shape} · ${label}（${unit}） · 每组 ${data.repeat} 次取中位数 · 横轴按 log n，纵轴${log?'按 log₁₀(1 + y)':'为线性刻度'}`;
  $('thead').innerHTML='<tr><th>规模 n</th>'+series.map(s=>'<th>'+esc(s.name)+'</th>').join('')+(series.length===2?'<th>前者 / 后者</th>':'')+'</tr>';

@@ -1,4 +1,43 @@
-# AlgoLens · C++ 算法性能实验
+# AlgoLens × CounterLab · 从反例到性能
+
+**[打开双实验演示](index.html)**，或在 Windows 上双击 [lab.cmd](lab.cmd) 选择自己的 C++ 源文件。桌面入口需要 Windows Python 3.12 以上、Tkinter、WSL Ubuntu 24.04 及下文的 Linux 工具链。新版桌面入口每次在 `out` 下新建独立目录，完成后自动打开 HTML 结果。只运行自己信任的程序和生成器。
+
+![预检和性能对照](docs/lab.png)
+
+## 两分钟演示
+
+1. 在桌面窗口选择「载入错误示例」，再选「开始实验」。[late.cpp](examples/late.cpp) 写成了 `q.front() < i - k`，第 6 组 `[0, 1], k = 1` 输出 `0 0`，本应为 `0 1`。批量错误独立重跑成功复现，随后停止计时。[离线反例回放](demo/failure/index.html) 可以逐步切换内置算法，下载输入、期望输出和实测输出。
+2. 重新选择「滑动窗口」，用 [window.cpp](examples/window.cpp) 与 [scan.cpp](examples/scan.cpp) 对照。两者各核对 21,324 组，再取 4 种分布、6 个规模、每组 3 次，共 144 次计时和输出校验。[实测报告](demo/window/index.html) 可切换比较次数和核心耗时。
+3. 拖动首页的规模滑块。升序输入 n = 8,192、k = 2,048 时，逐窗扫描做 (n−k+1)(k−1) = 12,578,815 次值比较，单调队列做 8,191 次。这里的比值描述比较次数，耗时比需看单独的计时曲线。每个下标入队一次、最多出队一次，队列时间 O(n)，辅助空间 O(k)。逐窗扫描时间 O((n−k+1)k)，辅助空间 O(1)，均不含输入和返回结果。
+
+![实测不符时的复现材料与模拟过程](docs/failure.png)
+
+## 换成另一道题
+
+下列命令在 WSL 的项目目录中执行。第一条用于演示失败，预期退出码为 1。其他命令预期正常完成。省略源码时使用该题的示例程序。
+
+```bash
+python3 benchmark.py examples/late.cpp --task window --out out/failure
+python3 benchmark.py examples/window.cpp examples/scan.cpp --task window --sizes 256 512 1024 2048 4096 8192 --repeat 3 --out out/window
+python3 benchmark.py --task power --out out/power
+python3 benchmark.py --task inversions --out out/inversions
+python3 benchmark.py --task topo --out out/topo
+```
+
+四种题型遵循 [CounterLab](https://github.com/zhijun-yin/CounterLab) 的批量协议，首行 T，随后每组一行，每组输出一行整数。预检一次传入整个小规模测试域。计时每次只传一组，T = 1。批量有错时再次单独运行该行。未复现时保留整批输入，避免把跨组错误误判为单个用例错误。回放只模拟可以产生相同输出的内置规则或用户选定的规则，无法观测任意外部程序的实际内部变量。
+
+| 题型 | 每组输入 | 输出 | 预检数量 | 扩大规模时的答案算法 |
+| --- | --- | --- | ---: | --- |
+| window | n k 和 n 个整数 | 窗口最小值序列 | 21,324 | 双端队列 |
+| power | 英文字母串 | 完整重复次数 | 2,046 | 双倍串中首次非零匹配 |
+| inversions | n 和 n 个整数 | 严格逆序对数 | 3,279 | 坐标压缩与树状数组 |
+| topo | n m 和 m 对边端点，编号从 1 开始 | 字典序最小拓扑序 | 572 | 入度表与小根堆 |
+
+小规模输入、独立朴素解的输出、可视化代码和样式来自同一用户的 CounterLab，版本 [e94926e](https://github.com/zhijun-yin/CounterLab/tree/e94926e)。[同步脚本](scripts/sync-counterlab.cjs) 逐例交叉核对后写出随项目提供的 `src/counterlab.json.gz`。运行时不需要 Node 或相邻项目。若要重新生成，在当前仓库执行 `node scripts/sync-counterlab.cjs ../CounterLab`。更换实测结果后可运行 `python scripts/showcase.py` 重建离线首页。
+
+其他题型可自定义标准输入与输出，见下文。自定义脚本可提供 `CHECK_SIZES` 指定预检规模，默认 [2,3,5,8]。没有标准答案的组不计入已核对数量。一组预检失败就取消整次性能比较。穷举只覆盖声明的测试域，大规模参考解也可能与目标程序共享思路，不能把通过测试等同于形式证明。
+
+## 排序和自定义程序
 
 输入 1 或 2 份本地 C++ 程序和可选题目生成器，比较运行时间、内存、比较次数与交换次数，找出当前测试分布里最慢的一组大输入。报告用真实测量值拟合经验增长模型。
 
@@ -40,9 +79,11 @@ python3 -m unittest -v
 
 拟合计算对每个指标耗时 O(模型数 × 规模数)。真正开销主要是编译和重复运行候选程序。有限样本会受噪声和常数项影响，不能证明渐近阶数。最慢输入仅从已测分布和种子中挑选。后续可加入多种子分位数和自适应生成。普通求和示例已完成 24 次输出核对，短进程的时间容易被启动开销主导。
 
-WSL 下 7 项测试通过，覆盖合成曲线、噪声、计数公式、最慢输入复现、计时口径、错误结果、异常退出和超时。演示程序和输入均为本项目生成，使用 Python 与 C++ 标准库，进程 RSS 来自 GNU time，报告用原生 SVG 绘制。
+WSL 下 14 项测试通过，包括四个大规模参考解逐一对照全部 27,221 个小输入、跨组状态、异常格式、失败复现、合成曲线、计数公式、计时口径、异常退出和超时。R² 小于 0.95 时显示「信号不足」。内置 C++ 示例为本项目实现，进程 RSS 来自 GNU time，图表用原生 SVG 绘制。排序和求和演示沿用 v0.1.0 的测量数据，未追溯添加当时没有执行的预检。
 
 ### 浏览器验收与协作记录
+
+在 Windows 端可以执行 `python scripts/check-paths.py` 验证项目外中文和空格路径。脚本在仓库同级临时文件夹创建测试用的求和源码和生成器，经 WSL 编译并预检，报告保存在 out。另已实测从项目外直接选择原版 CounterLab 的 window.cpp，预检 21,324 组均通过。
 
 日常使用不依赖浏览器自动化。可选验收脚本需要 Chrome、Node.js 22 和 Playwright。安装 `npm install --no-save --package-lock=false playwright@1.62.1` 后执行 `node scripts/check-ui.cjs`。加 `--capture` 会更新 README 的实际截图。
 

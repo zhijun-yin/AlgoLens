@@ -31,5 +31,5 @@ def fit(ns, ys):
         scores.append((1 - error / total, name))
     scores.sort(reverse=True)
     r2, name = scores[0]
-    return {'name': name, 'r2': round(r2, 5),
+    return {'name': name if r2 >= .95 else '信号不足', 'r2': round(r2, 5),
             'uncertain': r2 < .95 or r2 - scores[1][0] < .005}

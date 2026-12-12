@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoLens · 失败用例</title>
+<style>
+* { box-sizing: border-box; }
+:root {
+  --blue: #315deb;
+  --ink: #17243c;
+  --text: #384862;
+  --muted: #697891;
+  --line: #e1e6ef;
+  --orange: #d35336;
+  --green: #078568;
+  --mono: "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+  font: 15px/1.55 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: #f5f7fb;
+}
+body, h1, h2, h3, p { margin: 0; }
+button, textarea, input, select { font: inherit; color: inherit; }
+button, select, summary, input[type=range] { cursor: pointer; }
+button, .line, h2, .brand, .actions, .bar-inner, .number, nav, .controls, summary, .tokens, .row-name {
+  display: flex; align-items: center;
+}
+button {
+  padding: 0; background: none; border: none; justify-content: center; gap: 8px; font-weight: 550;
+  white-space: nowrap; transition: color .15s, background .15s, border-color .15s;
+}
+button:disabled, input:disabled { cursor: default; opacity: .42; }
+button:not(:disabled):active { transform: translateY(1px); }
+button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid #8fb5ff; outline-offset: 2px;
+}
+svg, i[data-icon] { display: block; flex-shrink: 0; }
+[hidden] { display: none !important; }
+.wrap { width: min(1224px, 92%); margin: 0 auto; }
+.split { justify-content: space-between; }
+.bar { background: white; border-bottom: 1px solid var(--line); }
+.bar-inner { height: 74px; justify-content: space-between; }
+.brand { font: 750 23px/1.2 "Segoe UI", sans-serif; letter-spacing: -.8px; gap: 10px; }
+.brand span {
+  border-left: 1px solid #dce1ec; margin-left: 3px; padding-left: 14px;
+  font: 600 15px/1.35 "Microsoft YaHei", sans-serif; color: #51607a; letter-spacing: .5px;
+}
+nav { align-self: stretch; gap: clamp(24px, 3.1vw, 48px); margin-right: 6%; }
+nav button {
+  position: relative; height: 100%; color: #52617a; font-size: 15px; gap: 8px;
+}
+nav svg, .flat svg, .button svg { width: 18px; height: 18px; }
+nav button[aria-current], nav button:hover, .link, .flat:not(:disabled):hover { color: var(--blue); }
+nav button[aria-current]::after {
+  position: absolute; content: ""; height: 3px; background: var(--blue); border-radius: 3px 3px 0 0;
+  bottom: -1px; left: 0; right: 0;
+}
+.flat, .button { font-size: 14px; padding: 0 16px; height: 39px; border-radius: 9px; color: var(--text); }
+.flat { padding: 0 4px; color: #52627b; }
+.button { background: white; border: 1px solid #d6deea; box-shadow: 0 1px 2px #26385807; }
+.button:not(:disabled):hover { color: var(--blue); background: #f8faff; border-color: #a1b5f8; }
+.intro { margin: 33px 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+h1 { font-size: 30px; line-height: 1.35; letter-spacing: -.5px; }
+.tag {
+  margin-left: 14px; padding: 4px 10px; font-size: 13px; line-height: 1.45; color: #335ccc;
+  background: #e6edff; font-weight: 600; border-radius: 6px;
+}
+.intro p { margin-top: 8px; color: #64728a; font-size: 15px; }
+.actions { gap: 14px; }
+.card { background: white; border: 1px solid var(--line); border-radius: 17px; box-shadow: 0 3px 8px #122c5504, 0 1px 3px #122c5503; }
+.workspace { display: grid; grid-template-columns: minmax(315px, 29%) minmax(0, 1fr); gap: 22px; }
+h2 { font-size: 18px; line-height: 1.45; gap: 10px; }
+#setup { padding: 23px 24px 24px; display: flex; flex-direction: column; min-width: 0; }
+#setup h2 { margin-bottom: 20px; }
+#setup h2 svg { color: var(--blue); width: 21px; height: 21px; }
+label { font-size: 14px; font-weight: 600; color: #35445c; }
+.select { position: relative; }
+.select i { position: absolute; right: 13px; top: 18px; pointer-events: none; color: #5f6d85; }
+.select i svg { width: 17px; height: 17px; }
+select, textarea, .number { background: white; border: 1px solid #d5ddea; border-radius: 9px; }
+select, textarea { width: 100%; padding: 10px 13px; margin-top: 8px; display: block; }
+select { appearance: none; height: 42px; padding: 0 36px 0 13px; font-size: 14px; }
+.diff { border-radius: 9px; background: #f5f7fb; margin: 12px 0 20px; padding: 11px 13px; font-size: 13px; }
+.diff div { display: flex; align-items: center; gap: 14px; }
+.diff div + div { margin-top: 7px; }
+.diff span { font-size: 12px; font-weight: 600; color: var(--green); }
+.diff div + div span { color: #4266e0; }
+code { font: 500 14px/1.5 var(--mono); font-variant-ligatures: none; }
+.link { gap: 5px; font-size: 13px; }
+.link:hover { color: #1d45bf; }
+.link svg { width: 15px; height: 15px; }
+textarea { font: 16px/1.35 var(--mono); resize: vertical; min-height: 43px; letter-spacing: .6px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 7px; }
+#sizeRow { margin-top: 17px; }
+.number { overflow: hidden; }
+.number button { height: 34px; width: 35px; color: #455875; background: #f8fafc; }
+.number button:hover { color: var(--blue); background: #edf2ff; }
+.number svg { width: 16px; height: 16px; }
+.number input { width: 46px; height: 34px; text-align: center; border: solid var(--line); border-width: 0 1px; appearance: textfield; font: 600 16px var(--mono); }
+.number input::-webkit-inner-spin-button, .number input::-webkit-outer-spin-button { appearance: none; }
+.error { color: #be3727; font-size: 13px; margin-top: 12px; }
+.run-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-top: 24px; }
+.run-actions .button { height: 44px; padding: 0 6px; gap: 6px; font-weight: 600; }
+.primary { background: var(--blue); border: 1px solid var(--blue); color: white; box-shadow: 0 3px 5px #214fc423; }
+.primary:not(:disabled):hover { background: #214aca; border-color: #214aca; color: white; }
+.secondary { color: #2e58da; background: #f4f7ff; border-color: #cbd8ff; }
+
+/* 回放区 */
+.player { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.stage {
+  color: #fff; padding: 20px 25px 0; flex: 1; min-height: 224px; display: flex; flex-direction: column;
+  background-color: #172744;
+  background-image: radial-gradient(#9db7ff20 .9px, transparent 1px), linear-gradient(115deg, #14223b, #1c3055);
+  background-size: 18px 18px, auto;
+}
+.stage h2 { font-size: 16px; }
+.stage h2 svg { color: #9dbbff; }
+.position { font-size: 13px; color: #afbed7; display: flex; align-items: center; gap: 7px; }
+.position b, .position span { font: 500 15px var(--mono); }
+.position b { color: white; font-weight: 700; }
+#scene { flex: 1; display: flex; align-items: center; overflow-x: auto; padding: 0 15px; scrollbar-width: thin; scrollbar-color: #566b92 transparent; }
+.array {
+  --gap: clamp(5px, .75vw, 11px);
+  display: flex; position: relative; flex-shrink: 0; margin: 0 auto;
+  width: min(100%, calc(78px * var(--length))); min-width: calc(46px * var(--length));
+  padding-top: 32px;
+}
+.cell { flex: 1; display: flex; align-items: center; flex-direction: column; gap: 7px; min-width: 0; }
+.cell b {
+  display: grid; place-items: center; width: calc(100% - var(--gap)); aspect-ratio: 1; max-height: 65px;
+  color: #d6e1f5; font: 600 clamp(20px, 2vw, 28px) var(--mono); border-radius: 11px;
+  border: 1px solid #50617e; background: #30415f; box-shadow: inset 0 1px #ffffff08;
+}
+.cell small { color: #98acce; font: 14px var(--mono); }
+.cell.active b { color: white; background: #3967eb; border-color: #7198ff; box-shadow: inset 0 1px #ffffff26, 0 5px 14px #17306e59; }
+.cell.active small { color: #a7c3ff; }
+.cell.second b { color: white; background: #197b82; border-color: #69c3c4; }
+.cell.attention b { background: #54313e; border-color: #fe896f; color: #ffa28e; }
+.cell.attention small, .flag { color: #ff9c86; }
+.bracket, .flag { position: absolute; top: 17px; white-space: nowrap; font-weight: 550; font-size: 13px; }
+.bracket { height: 8px; margin: 0 calc(var(--gap) / 2); border: 1.5px solid #88afff; border-bottom: none; border-radius: 5px 5px 0 0; color: #b6d0ff; }
+.bracket span { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); }
+.bracket.start span { left: 0; transform: none; }
+.flag { transform: translate(-50%, -100%); top: 14px; }
+.graph { width: 100%; height: 176px; min-width: 320px; margin: 0 auto; }
+.comparison { padding: 6px 25px 0; }
+table { border-collapse: collapse; text-align: left; width: 100%; table-layout: fixed; }
+th, td { padding: 9px 0; border-bottom: 1px solid #e8edf4; }
+thead th { font-size: 13px; font-weight: 500; color: var(--muted); height: 43px; }
+thead small { color: #8090a9; font-size: 12px; margin-left: 4px; }
+thead th:first-child { width: 23%; }
+thead th:nth-child(2) { width: 41%; }
+tbody tr { height: 57px; }
+.row-name { font-size: 14px; font-weight: 600; gap: 9px; color: #314059; }
+.row-name::before { content: ""; width: 8px; height: 8px; background: #10a17e; border-radius: 50%; }
+tbody tr + tr .row-name::before { background: #5475ed; }
+.tokens { font: 600 16px/1.4 var(--mono); color: #273955; gap: 6px; flex-wrap: wrap; padding-right: 8px; }
+.tokens span { padding: 4px 9px; border-radius: 6px; background: #eff3f9; }
+.tokens sub { font-size: 10px; font-weight: 500; margin-left: 2px; color: #677c9b; }
+.tokens em { font: 13px/1.5 "Microsoft YaHei", sans-serif; color: var(--muted); }
+.tokens.output { gap: 5px; }
+.output span { background: transparent; font-size: 17px; min-width: 31px; text-align: center; padding: 4px 5px; }
+.output span.last { color: var(--green); background: #e0f6ee; }
+.tokens .wrong { background: #ffebe5; color: #c8482c; }
+.tokens .wrong sub { color: inherit; }
+.controls { gap: 14px; padding: 16px 24px; min-height: 75px; }
+.controls button { color: #42536e; height: 32px; width: 29px; }
+.controls button:not(:disabled):hover { color: var(--blue); }
+.controls #play { color: white; background: var(--blue); border-radius: 50%; width: 38px; height: 38px; flex-shrink: 0; }
+.controls #play:hover { background: #204ac8; }
+.controls #jump { width: auto; padding: 0; font-size: 13px; color: var(--blue); }
+#timeline {
+  flex: 1; min-width: 35px; height: 5px; border-radius: 20px; appearance: none; margin: 0 12px 0 6px;
+  background: linear-gradient(to right, var(--blue) var(--pct), #e0e6f1 var(--pct));
+}
+#timeline::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid var(--blue); box-shadow: 0 1px 4px #20377033; }
+#timeline::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: white; border: 3px solid var(--blue); }
+#notice { border-radius: 10px; margin-top: 16px; padding: 12px 18px; font-size: 14px; color: #274eb5; background: #e7efff; overflow-wrap: anywhere; }
+#verdict { margin-top: 20px; display: flex; align-items: center; gap: 16px; padding: 22px 24px; }
+#statusIcon { border-radius: 12px; background: #ffebe5; color: var(--orange); flex-shrink: 0; padding: 11px; }
+#statusIcon svg { width: 24px; height: 24px; }
+.good #statusIcon { background: #e1f7ee; color: var(--green); }
+.diagnosis { flex: 1; }
+#resultTitle { font-size: 17px; }
+#reason { color: #55657e; font-size: 14px; margin-top: 5px; }
+#fix { color: #2855d5; }
+#verdict .actions { gap: 10px; }
+#theory { margin: 18px 0 40px; }
+summary { gap: 10px; padding: 18px 24px; font-weight: 600; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary span { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 10px; }
+summary i:last-child { margin-left: auto; }
+details[open] summary i:last-child { transform: rotate(180deg); }
+#notes { border-top: 1px solid var(--line); padding: 0 25px 24px; font-size: 14px; line-height: 1.85; color: #4d5d73; }
+h3 { font-size: 15px; color: var(--ink); margin: 16px 0 4px; }
+.answer { display: grid; grid-template-columns: 110px 1fr; align-items: center; }
+.answer code { color: #18346f; font-size: 15px; }
+dialog {
+  border: 0; border-radius: 18px; width: min(520px, 92%); color: var(--ink); padding: 24px 30px;
+  box-shadow: 0 20px 80px #11234538;
+}
+dialog::backdrop { background: #17243c63; }
+dialog ol { padding-left: 20px; }
+dialog li { margin-bottom: 14px; font-size: 14px; line-height: 1.8; }
+dialog p { color: var(--muted); font-size: 13px; }
+@media(max-width: 1120px) {
+  .wrap { width: 94%; }
+  nav { gap: 23px; margin: 0; }
+  .workspace { gap: 16px; }
+  #setup { padding: 21px 18px; }
+  .comparison { padding: 5px 17px 0; }
+  .controls { padding: 14px 17px; gap: 9px; }
+  .stage { padding: 18px 17px 0; }
+  .tokens { gap: 4px; }
+  .tokens span { padding: 4px 6px; }
+  .output span { min-width: 25px; }
+  #verdict { padding: 18px; }
+}
+@media(max-width: 940px) {
+  .brand span { display: none; }
+  nav { gap: 17px; }
+  nav button { font-size: 14px; gap: 5px; }
+  .workspace { grid-template-columns: 280px minmax(0, 1fr); }
+  .run-actions .button { font-size: 13px; gap: 4px; }
+  .stage { min-height: 200px; }
+  thead th:first-child { width: 26%; }
+  thead th:nth-child(2) { width: 38%; }
+  thead small { display: none; }
+  .controls { gap: 6px; }
+  #verdict { display: grid; grid-template-columns: auto 1fr; }
+  #verdict .actions { grid-column: 2; }
+  .intro { gap: 12px; }
+  .intro p { font-size: 14px; }
+}
+@media(max-width: 790px) {
+  .bar-inner { flex-wrap: wrap; height: auto; padding-top: 10px; }
+  .brand { font-size: 21px; }
+  .brand img { width: 31px; height: 31px; }
+  .brand span { display: inline; font-size: 13px; }
+  nav { order: 3; width: 100%; justify-content: space-between; height: 52px; gap: 5px; }
+  .intro { align-items: flex-start; margin: 22px 0 16px; flex-wrap: wrap; }
+  h1 { font-size: 24px; }
+  .workspace { grid-template-columns: 1fr; }
+  .wrap { width: 92%; }
+  #setup { padding: 18px; }
+  #setup h2 { margin-bottom: 14px; font-size: 16px; }
+  .diff { margin: 10px 0 14px; padding: 9px 12px; }
+  .diff div + div { margin-top: 4px; }
+  #sizeRow { margin-top: 12px; }
+  .run-actions { padding-top: 16px; }
+  .run-actions .button { font-size: 14px; gap: 7px; }
+  .card { border-radius: 13px; }
+  .stage { min-height: 195px; }
+  .actions button { font-size: 13px; height: 35px; }
+  .actions .button { padding: 0 12px; }
+  .tokens, .output span { font-size: 14px; }
+  .row-name { gap: 5px; font-size: 13px; }
+  .row-name::before { width: 6px; height: 6px; }
+  .controls { min-height: 66px; }
+  #statusIcon { padding: 7px; align-self: flex-start; }
+  #verdict { gap: 12px; }
+  #verdict .actions { grid-column: 1 / -1; }
+  #reason { font-size: 13px; line-height: 1.7; }
+  #resultTitle { font-size: 16px; }
+  summary { padding: 16px; }
+  summary span { display: none; }
+  #notes { padding: 0 16px 20px; }
+}
+@media(max-width: 510px) {
+  nav svg { display: none; }
+  nav button { gap: 0; }
+  .brand span { padding-left: 8px; margin-left: 0; }
+  .tag { margin-left: 8px; font-size: 12px; }
+  #guide { gap: 5px; font-size: 13px; }
+  .array { min-width: calc(38px * var(--length)); }
+  .cell b { font-size: 16px; border-radius: 7px; }
+  .bracket, .flag { font-size: 11px; }
+  #scene { padding: 0 4px; }
+  .stage { padding: 16px 12px 0; min-height: 175px; }
+  .comparison { padding: 5px 10px 0; }
+  .tokens { gap: 3px; padding-right: 3px; }
+  .tokens span { padding: 3px 4px; }
+  .output span { min-width: 19px; }
+  .controls { padding: 12px; gap: 4px; }
+  #timeline { margin: 0 9px; }
+  .controls #jump { gap: 4px; }
+  .controls #play { width: 32px; height: 32px; }
+  #statusIcon svg { width: 20px; height: 20px; }
+  #verdict { padding: 14px; }
+  .graph { min-width: 280px; }
+  .intro p { font-size: 13px; }
+}
+@media(max-width: 370px) {
+  .brand span { display: none; }
+  .row-name { font-size: 12px; }
+  .controls #jump svg { display: none; }
+  .actions .button { padding: 0 8px; }
+}
+
+*{box-sizing:border-box}body{margin:0;color:#192744;background:#f5f7fb;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+.shell{width:min(1130px,94%);margin:auto}
+.top{background:#151d37;color:white;padding:17px 0}.top .shell,.spread,.links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top .shell,.spread{justify-content:space-between}.top b{font-size:21px}.top span{font-size:14px;color:#bdcce7}
+h1{font-size:26px;margin:0}h2{margin:0}p{margin:5px 0 0;color:#5d6a81}
+.caption{margin:26px 0 21px}#status{border-radius:8px;background:#ffebdf;color:#b63c29;padding:6px 13px;font-size:14px}
+.summary{padding:22px;background:white;border:1px solid #dbe2f0;border-radius:16px}
+.io{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.io a,.links a{color:#3758c7;font-weight:550;text-decoration:none;font-size:14px}
+pre{font:16px/1.55 Consolas,monospace;padding:12px 16px;margin:7px 0 0;min-height:72px;max-height:175px;overflow:auto;border-radius:8px;color:#274068;background:#f3f6fd;white-space:pre-wrap;overflow-wrap:anywhere}
+#expected{background:#e6f7ef;color:#05765b}#actual{background:#ffede7;color:#bb3f23}
+.links{margin-top:12px}.summary small{color:#52617b}
+.replay-body{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:18px;margin-bottom:34px}
+#replay h2{font-size:18px}#replay .spread{margin:22px 0 13px}
+#replay .player{box-shadow:none}#replay .stage{min-height:216px}
+#replay aside p{margin-top:12px;font-size:14px;line-height:1.85}#replay aside h3{font-size:17px;margin:6px 0}
+#replay aside label{display:block;color:#485879}#replay .select-mode{appearance:auto;padding-right:10px}
+#replay #hint{font-size:13px;color:#64768f;margin-top:17px;padding-top:14px;border-top:1px solid #e2e8f2}
+#replay .controls button{font-size:17px;width:auto;padding:5px}#replay .controls #jump{font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:820px){.replay-body{grid-template-columns:1fr}.io{grid-template-columns:1fr}.summary{padding:15px}pre{min-height:44px}}
+</style>
+<header class="top"><div class="shell"><b>AlgoLens　×　CounterLab</b><span id="stage"></span></div></header>
+<main class="shell">
+<div class="spread caption"><div><h1 id="title"></h1><p id="reason"></p></div><strong id="status">已停止性能评测</strong></div>
+<section class="summary">
+<div class="io"><div><a href="failure.txt" download>↓　复现输入</a><pre id="input"></pre></div>
+<div><a href="expected.txt" download>↓　参考输出</a><pre id="expected"></pre></div>
+<div><a href="actual.txt" download>↓　程序输出</a><pre id="actual"></pre></div></div>
+<div class="links"><small id="note"></small><a href="case.json" id="case" download hidden>下载反例 JSON</a></div>
+</section>
+<section id="replay" hidden>
+<div class="spread"><h2>反例回放</h2><span id="topic"></span></div>
+<div class="replay-body">
+<div class="card player"><div class="stage">
+<div class="line split"><b>内置算法模拟</b><div class="position">步骤 <b id="current"></b> / <span id="total"></span></div></div>
+<div id="scene"></div></div>
+<div class="comparison"><table><thead><tr><th>写法</th><th id="stateTitle"></th><th id="outputTitle"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="controls"><button id="prev" aria-label="上一步">◀</button><button id="next" aria-label="下一步">▶</button><input type="range" id="timeline" aria-label="回放步骤" min="0"><button id="jump">定位分歧</button></div>
+</div>
+<aside class="summary"><label for="mode">模拟写法</label><select class="select-mode" id="mode"></select>
+<p id="match"></p><h3 id="diagnosis"></h3><p id="explain"></p>
+<p id="hint">上方是 C++ 实测输出。下方只回放内置算法，即使输出相同，也不能据此断定源程序使用了相同逻辑。</p></aside>
+</div></section></main>
+<script>
+'use strict';
+
+// 每个实验同时提供独立的朴素解 oracle 和可切换局部规则的算法 run。
+// 搜索时只算答案，回放时才复制各步的状态。
+const Algorithms = (() => {
+  function windowOracle({ a, k }) {
+    const answer = [];
+    for (let start = 0; start + k <= a.length; start++) {
+      let minimum = a[start];
+      for (let i = start + 1; i < start + k; i++) minimum = Math.min(minimum, a[i]);
+      answer.push(minimum);
+    }
+    return answer;
+  }
+
+  function windowRun({ a, k }, mode, trace) {
+    const answer = [], steps = [];
+    // 用环形数组存下标。错误版本可能多留一个过期元素。
+    const q = new Array(k + 1);
+    let head = 0, size = 0;
+    const at = j => q[(head + j) % q.length];
+    for (let i = 0; i < a.length; i++) {
+      const limit = i - k + (mode === 'early' ? 1 : mode === 'late' ? -1 : 0);
+      while (size && at(0) <= limit) {
+        head = (head + 1) % q.length;
+        size--;
+      }
+      while (size && (mode === 'keep' ? a[at(size - 1)] > a[i] : a[at(size - 1)] >= a[i])) size--;
+      q[(head + size) % q.length] = i;
+      size++;
+      if (i >= k - 1) answer.push(a[at(0)]);
+      if (trace) steps.push({
+        i, start: Math.max(0, i - k + 1), queue: Array.from({ length: size }, (_, j) => at(j)),
+        output: answer.slice()
+      });
+    }
+    return { answer, steps };
+  }
+
+  function powerOracle({ s }) {
+    for (let p = 1; p <= s.length; p++) {
+      if (s.length % p === 0 && s.slice(0, p).repeat(s.length / p) === s) return [s.length / p];
+    }
+  }
+
+  function powerRun({ s }, mode, trace) {
+    const steps = [], pi = [0];
+    let count = 1;
+    for (let i = 0; i < s.length; i++) {
+      let j = i ? pi[i - 1] : 0;
+      while (j > 0 && s[j] !== s[i]) j = mode === 'reset' ? 0 : pi[j - 1];
+      if (i > 0 && s[j] === s[i]) j++;
+      pi[i] = j;
+      const p = i + 1 - j;
+      count = mode === 'floor' || (i + 1) % p === 0 ? Math.floor((i + 1) / p) : 1;
+      if (trace) steps.push({ i, p, pi: pi.slice(), output: [count] });
+    }
+    return { answer: [count], steps };
+  }
+
+  function inversionsOracle({ a }) {
+    let count = 0;
+    for (let j = 1; j < a.length; j++) {
+      for (let i = 0; i < j; i++) if (a[i] > a[j]) count++;
+    }
+    return [count];
+  }
+
+  function inversionsRun({ a }, mode, trace) {
+    const b = a.slice(), temp = [], steps = [];
+    let count = 0;
+    function merge(l, r) {
+      if (r - l < 2) return;
+      const mid = (l + r) >> 1;
+      merge(l, mid);
+      merge(mid, r);
+      const before = trace ? b.slice() : null;
+      let i = l, j = mid, delta = 0;
+      for (let pos = l; pos < r; pos++) {
+        if (j === r || (i < mid && (mode === 'equal' ? b[i] < b[j] : b[i] <= b[j]))) {
+          temp[pos] = b[i++];
+        } else {
+          // 右边的数提前取出，与左段剩下的每个数都组成逆序对。
+          if (i < mid) delta += mode === 'one' ? 1 : mid - i;
+          temp[pos] = b[j++];
+        }
+      }
+      for (let pos = l; pos < r; pos++) b[pos] = temp[pos];
+      count += delta;
+      if (trace) steps.push({ l, mid, r, before, delta, output: [count] });
+    }
+    merge(0, a.length);
+    if (trace && a.length === 1) steps.push({ l: 0, mid: 1, r: 1, before: b, delta: 0, output: [0] });
+    return { answer: [count], steps };
+  }
+
+  // 直接按字典序生成排列，直到找到第一组满足所有边约束的排列。
+  // 不复用 Kahn 的入度或堆逻辑。null 代表有环。
+  function topoOracle({ n, edges }) {
+    const position = Array(n + 1).fill(-1), path = [];
+    function visit() {
+      if (path.length === n) return edges.every(([u, v]) => position[u] < position[v]);
+      for (let u = 1; u <= n; u++) {
+        if (position[u] !== -1) continue;
+        position[u] = path.length;
+        path.push(u);
+        if (visit()) return true;
+        path.pop();
+        position[u] = -1;
+      }
+      return false;
+    }
+    return visit() ? path : null;
+  }
+
+  class MinHeap {
+    data = [];
+    push(value) {
+      const heap = this.data;
+      let i = heap.length;
+      while (i && heap[(i - 1) >> 1] > value) {
+        heap[i] = heap[(i - 1) >> 1];
+        i = (i - 1) >> 1;
+      }
+      heap[i] = value;
+    }
+    pop() {
+      const heap = this.data, top = heap[0], last = heap.pop();
+      if (!heap.length) return top;
+      let i = 0;
+      while (2 * i + 1 < heap.length) {
+        let child = 2 * i + 1;
+        if (child + 1 < heap.length && heap[child + 1] < heap[child]) child++;
+        if (last <= heap[child]) break;
+        heap[i] = heap[child];
+        i = child;
+      }
+      heap[i] = last;
+      return top;
+    }
+  }
+
+  function topoRun({ n, edges }, mode, trace) {
+    const neighbors = Array.from({ length: n + 1 }, () => []);
+    const indegree = Array(n + 1).fill(0), answer = [], steps = [];
+    for (const [u, v] of edges) {
+      neighbors[u].push(v);
+      indegree[v]++;
+    }
+    const heap = new MinHeap(), list = [];
+    let head = 0;
+    const add = v => mode === 'correct' ? heap.push(v) : list.push(v);
+    for (let v = 1; v <= n; v++) if (!indegree[v]) add(v);
+    while (heap.data.length || head < list.length) {
+      // 界面按实际取出优先级展示候选点，不改变堆内部布局。
+      const ready = !trace ? null : mode === 'correct' ? heap.data.slice().sort((a, b) => a - b)
+        : mode === 'stack' ? list.slice().reverse() : list.slice(head);
+      const u = mode === 'correct' ? heap.pop() : mode === 'stack' ? list.pop() : list[head++];
+      answer.push(u);
+      if (trace) steps.push({ ready, u, output: answer.slice() });
+      for (const v of neighbors[u]) if (--indegree[v] === 0) add(v);
+    }
+    return { answer: answer.length === n ? answer : null, steps };
+  }
+
+  return {
+    window: { oracle: windowOracle, run: windowRun },
+    power: { oracle: powerOracle, run: powerRun },
+    inversions: { oracle: inversionsOracle, run: inversionsRun },
+    topo: { oracle: topoOracle, run: topoRun },
+    MinHeap
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = Algorithms;
+
+'use strict';
+
+const Lab = ((algorithms) => {
+  const topics = {
+    window: {
+      name: '滑动窗口最小值', tag: '单调队列',
+      brief: '向右滑动长度为 k 的窗口，依次输出每个窗口中的最小值。',
+      sample: { a: [7, 4, 2, 5, 3, 6, 4, 8], k: 3 },
+      domain: '长度 1–7，元素取 0、1、2，遍历全部合法窗口大小',
+      modes: {
+        late: ['队首晚一步过期', 'front <= i - k', 'front < i - k'],
+        early: ['队首早一步过期', 'front <= i - k', 'front <= i - k + 1'],
+        keep: ['队尾保留相等元素', 'a[back] >= a[i]', 'a[back] > a[i]'],
+        correct: ['标准单调队列', 'front <= i - k', 'front <= i - k']
+      }
+    },
+    power: {
+      name: '字符串乘方', tag: 'KMP 前缀函数',
+      brief: '将字符串写成若干相同子串的拼接，求完整重复的最大次数。',
+      sample: { s: 'abababa' },
+      domain: '长度 1–10，字符取 a、b',
+      modes: {
+        floor: ['忽略周期整除条件', 'n % p ? 1 : n / p', 'floor(n / p)'],
+        reset: ['失配时直接归零', 'j = pi[j - 1]', 'j = 0'],
+        correct: ['标准前缀函数', 'n % p ? 1 : n / p', 'n % p ? 1 : n / p']
+      }
+    },
+    inversions: {
+      name: '逆序对计数', tag: '归并排序',
+      brief: '统计所有满足 i < j 且 a[i] > a[j] 的下标对，观察每次归并的贡献。',
+      sample: { a: [6, 3, 5, 1, 4, 2, 8, 7] },
+      domain: '长度 1–7，元素取 0、1、2',
+      modes: {
+        one: ['每次只加一对', 'count += mid - i', 'count += 1'],
+        equal: ['将相等元素也计入', 'left > right', 'left >= right'],
+        correct: ['标准归并计数', 'count += mid - i', 'count += mid - i']
+      }
+    },
+    topo: {
+      name: '最小字典序拓扑排序', tag: '有向无环图',
+      brief: '满足每条边的先后约束，并在所有合法的拓扑序中找出字典序最小的一组。',
+      sample: { n: 6, edges: [[1, 3], [1, 4], [3, 2], [2, 5], [4, 5], [6, 5]] },
+      domain: '1–4 个点的所有有标号简单 DAG，按起点、终点升序读边',
+      modes: {
+        fifo: ['先进先出队列', 'u = heap.popMin()', 'u = queue.popFront()'],
+        stack: ['后进先出栈', 'u = heap.popMin()', 'u = stack.pop()'],
+        correct: ['标准小根堆', 'u = heap.popMin()', 'u = heap.popMin()']
+      }
+    }
+  };
+
+  function requireInput(ok, message) {
+    if (!ok) throw new Error(message);
+  }
+  function validate(id, data) {
+    requireInput(Object.hasOwn(topics, id) && data && typeof data === 'object', '缺少实验或输入数据。');
+    if (id === 'power') {
+      requireInput(typeof data.s === 'string' && /^[a-zA-Z]{1,16}$/.test(data.s), '请输入 1 到 16 个英文字母，区分大小写。');
+      return { s: data.s };
+    }
+    if (id === 'topo') {
+      const { n, edges } = data;
+      requireInput(Number.isInteger(n) && n >= 1 && n <= 8, '顶点数应为 1 到 8 的整数。');
+      requireInput(Array.isArray(edges) && edges.length <= 100, '边的数量不能超过 100 条。');
+      const unique = new Map();
+      for (const pair of edges) {
+        requireInput(Array.isArray(pair) && pair.length === 2 && pair.every(x => Number.isInteger(x) && x >= 1 && x <= n),
+          '每条边需要两个 1 到 ' + n + ' 的顶点编号。');
+        requireInput(pair[0] !== pair[1], '存在自环，无法拓扑排序。');
+        unique.set(pair.join(','), pair.slice());
+      }
+      return { n, edges: Array.from(unique.values()) };
+    }
+    const { a, k } = data;
+    requireInput(Array.isArray(a) && a.length >= 1 && a.length <= 16 &&
+      a.every(x => Number.isInteger(x) && Math.abs(x) <= 99), '请输入 1 到 16 个整数，每个数在 −99 到 99 之间。');
+    if (id === 'inversions') return { a: a.slice() };
+    requireInput(Number.isInteger(k) && k >= 1 && k <= a.length, '窗口大小 k 应为 1 到数组长度之间的整数。');
+    return { a: a.slice(), k };
+  }
+
+  function parse(id, input, amount) {
+    const raw = input.trim();
+    function integers(text) {
+      if (!text) return [];
+      const tokens = text.split(/[\s,，]+/);
+      requireInput(tokens.every(x => /^[-+]?\d+$/.test(x)), '请使用整数，数字之间用空格或逗号分隔。');
+      return tokens.map(Number);
+    }
+    if (id === 'power') return validate(id, { s: raw });
+    if (id === 'topo') {
+      const edges = raw.split(/[;；\n]+/).map(x => x.trim()).filter(Boolean).map(integers);
+      return validate(id, { n: Number(amount), edges });
+    }
+    return validate(id, { a: integers(raw), k: Number(amount) });
+  }
+
+  function checkMode(id, mode) {
+    requireInput(Object.hasOwn(topics, id) && Object.hasOwn(topics[id].modes, mode), '未知的实验或写法。');
+  }
+  function same(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+  function compare(id, mode, input) {
+    checkMode(id, mode);
+    const data = validate(id, input);
+    const { run, oracle } = algorithms[id];
+    const expected = oracle(data);
+    requireInput(expected !== null, '图中存在有向环，无法拓扑排序。请检查边的方向。');
+    const reference = run(data, 'correct', true);
+    requireInput(same(expected, reference.answer), '参考算法与朴素解不一致，已停止比较。');
+    const actual = run(data, mode, true);
+    const failed = !same(expected, actual.answer);
+    // 字符串的任务只问整串。中间前缀即使算错，也不算整串的反例。
+    const first = !failed ? -1 : id === 'power' ? actual.steps.length - 1
+      : actual.steps.findIndex((step, i) => !same(step.output, reference.steps[i].output));
+    return { id, mode, data, expected, reference, actual, failed, first };
+  }
+
+  function* words(alphabet, n, prefix = []) {
+    if (n === 0) yield prefix;
+    else for (const value of alphabet) yield* words(alphabet, n - 1, prefix.concat(value));
+  }
+
+  function* cases(id) {
+    if (id === 'topo') {
+      for (let n = 1; n <= 4; n++) {
+        const pairs = [];
+        for (let u = 1; u <= n; u++) for (let v = 1; v <= n; v++) if (u !== v) pairs.push([u, v]);
+        for (let mask = 0; mask < 2 ** pairs.length; mask++) {
+          const edges = pairs.filter((_, i) => mask & (1 << i));
+          const data = { n, edges };
+          if (algorithms.topo.oracle(data)) yield data;
+        }
+      }
+    } else if (id === 'power') {
+      for (let n = 1; n <= 10; n++) for (const chars of words(['a', 'b'], n)) yield { s: chars.join('') };
+    } else {
+      for (let n = 1; n <= 7; n++) {
+        for (const a of words([0, 1, 2], n)) {
+          if (id === 'window') for (let k = 1; k <= n; k++) yield { a, k };
+          else yield { a };
+        }
+      }
+    }
+  }
+
+  // 也可传入自己的函数做对拍。函数须返回一个数组，单个答案也用数组包装。
+  function search(id, mode) {
+    const custom = typeof mode === 'function';
+    if (!custom) checkMode(id, mode);
+    else requireInput(Object.hasOwn(topics, id), '未知的实验。');
+    let checked = 0;
+    for (const data of cases(id)) {
+      checked++;
+      const expected = algorithms[id].oracle(data);
+      const actual = custom ? mode(structuredClone(data)) : algorithms[id].run(data, mode, false).answer;
+      requireInput(Array.isArray(actual), '待测函数须返回数组。');
+      if (!same(expected, actual)) return { checked, data, expected, actual };
+    }
+    return { checked, data: null };
+  }
+
+  // 每个邻居都严格缩小规模。保留剩余元素的相对顺序和图的读边顺序。
+  function* smaller(id, data) {
+    if (id === 'power') {
+      const { s } = data;
+      // 删单个字符可能破坏整段周期，例如 abababa 需要一次删掉两个字符。
+      for (let len = s.length - 1; len > 0; len--) {
+        for (let i = 0; i + len <= s.length; i++) yield { s: s.slice(0, i) + s.slice(i + len) };
+      }
+    } else if (id === 'topo') {
+      const { n, edges } = data;
+      for (let i = 0; i < edges.length; i++) yield { n, edges: edges.filter((_, j) => j !== i) };
+      for (let v = 1; n > 1 && v <= n; v++) {
+        yield { n: n - 1, edges: edges.filter(pair => !pair.includes(v)).map(pair => pair.map(x => x > v ? x - 1 : x)) };
+      }
+    } else {
+      const { a, k } = data;
+      if (a.length > (k || 1)) {
+        for (let i = 0; i < a.length; i++) yield { ...data, a: a.filter((_, j) => j !== i) };
+      }
+      if (id === 'window') for (let next = 1; next < k; next++) yield { a, k: next };
+    }
+  }
+  function shrink(id, mode, input) {
+    const result = compare(id, mode, input);
+    requireInput(result.failed, '当前输入的答案相同，无法缩小。');
+    let data = result.data, checked = 0;
+    const { oracle, run } = algorithms[id];
+    const fails = candidate => {
+      checked++;
+      return !same(oracle(candidate), run(candidate, mode, false).answer);
+    };
+    let changed;
+    do {
+      changed = false;
+      for (const candidate of smaller(id, data)) {
+        if (!fails(candidate)) continue;
+        data = candidate;
+        changed = true;
+        break;
+      }
+    } while (changed);
+    if (data.a) {
+      const order = [...new Set(data.a)].sort((a, b) => a - b);
+      const ranked = { ...data, a: data.a.map(value => order.indexOf(value)) };
+      if (fails(ranked)) data = ranked;
+    }
+    return { data, checked };
+  }
+
+  return { topics, parse, validate, compare, cases, search, smaller, shrink };
+})(typeof module !== 'undefined' ? require('./algorithms.js') : Algorithms);
+
+if (typeof module !== 'undefined') module.exports = Lab;
+
+'use strict';
+
+// 只从已校验的数字、英文字母和内置文案构造图形。用户输入原文不作为 HTML。
+const View = (() => {
+  const paths = {
+    window: 'M3 6h18v12H3z M9 6v12 M15 6v12 M9 3v1 M9 20v1 M15 3v1 M15 20v1',
+    type: 'M4 7V4h16v3 M12 4v16 M8 20h8',
+    sort: 'M4 5h10 M4 10h7 M4 15h4 M17 9v11 M13 16l4 4 4-4',
+    graph: 'M9 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M2 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M16 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M10 8l-4 7 M14 8l4 7 M8 18h8',
+    book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+    download: 'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
+    reset: 'M3 4v6h6 M3 10a9 9 0 1 1 1 7',
+    tune: 'M3 7h4m4 0h10M3 17h10m4 0h4 M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    down: 'M6 9l6 6 6-6',
+    shuffle: 'M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3 M3 18h3q2 0 4-3 M14 9q2-3 3-3h4m-3-3 3 3-3 3',
+    minus: 'M6 12h12', plus: 'M6 12h12M12 6v12',
+    search: 'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0 M15 15l6 6',
+    activity: 'M2 12h5l3-8 4 16 3-8h5',
+    run: 'M6 4l14 8-14 8z',
+    play: 'M7 4.5 19 12 7 19.5z', pause: 'M6 5h3v14H6zM15 5h3v14h-3z',
+    prev: 'M5 5v14 M18 5 8 12l10 7z', next: 'M19 5v14 M6 5l10 7-10 7z',
+    locate: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M12 2v4m0 12v4M2 12h4m12 0h4 M12 11v2',
+    shrink: 'M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6',
+    check: 'M4 13l5 5L20 6', close: 'M6 6l12 12M18 6 6 18',
+    alert: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7.5v5m0 3.5v.3',
+    success: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12l3 3 5-6'
+  };
+  function icon(name) {
+    const fill = ['play', 'pause', 'prev', 'next'].includes(name) ? 'currentColor' : 'none';
+    return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="${fill}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+  }
+
+  function board(values, from, to, label, flag = -1, flagText = '', middle = -1) {
+    const cells = values.map((v, i) => {
+      const active = i >= from && i <= to;
+      const style = i === flag ? 'attention' : !active ? '' : middle >= 0 && i >= middle ? 'second' : 'active';
+      return `<div class="cell ${style}"><b>${v}</b><small>${i}</small></div>`;
+    }).join('');
+    const percent = i => (100 * i / values.length) + '%';
+    return `<div class="array" style="--length:${values.length}">
+      <div class="bracket${from === 0 && to === 0 && values.length > 1 ? ' start' : ''}" style="left:${percent(from)};right:${percent(values.length - to - 1)}"><span>${label}</span></div>
+      ${flag >= 0 ? `<div class="flag" style="left:${percent(flag + 0.5)}">${flagText}</div>` : ''}
+      ${cells}</div>`;
+  }
+
+  function graph({ n, edges }, ref, trial) {
+    // 顶点按编号排成一行，正向边从上方绕行，反向边从下方绕行。
+    const width = Math.max(360, n * 84);
+    const x = v => width / 2 + (v - (n + 1) / 2) * 84;
+    const links = edges.map(([u, v]) => {
+      const sign = Math.sign(v - u), distance = Math.abs(v - u);
+      const y = 94 - sign * 21, top = y - sign * (20 + distance * 10);
+      return `<path d="M${x(u)} ${y} C${x(u)} ${top} ${x(v)} ${top} ${x(v)} ${y - sign * 3}" marker-end="url(#tip)"/>`;
+    }).join('');
+    const nodes = Array.from({ length: n }, (_, i) => {
+      const v = i + 1;
+      const color = ref.u === v ? '#3466f5' : trial.u === v ? '#c95545' : '#293b5b';
+      const label = ref.u === v && trial.u === v ? '共同选取' : ref.u === v ? '参考' : trial.u === v ? '待测' : '';
+      return `<circle cx="${x(v)}" cy="94" r="21" fill="${color}" stroke="#99b0d6"/>
+        <text x="${x(v)}" y="101" fill="white" font-size="20">${v}</text>
+        <text x="${x(v)}" y="186" fill="#dae6ff" font-size="14">${label}</text>`;
+    }).join('');
+    return `<svg class="graph" viewBox="0 0 ${width} 192" role="img" aria-label="参考选取 ${ref.u}，待测选取 ${trial.u}">
+      <defs><marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#a6bbdd"/></marker></defs>
+      <g stroke="#a6bbdd" stroke-width="1.6" fill="none">${links}</g><g text-anchor="middle">${nodes}</g></svg>`;
+  }
+
+  function scene(result, index) {
+    const { id, data } = result, a = result.reference.steps[index], b = result.actual.steps[index];
+    if (id === 'topo') return graph(data, a, b);
+    if (id === 'power') return board([...data.s], 0, a.i, `前缀长度 ${a.i + 1}`);
+    if (id === 'inversions') return board(a.before, a.l, a.r - 1, a.r - a.l === 1 ? '单元素' : '本轮归并', -1, '', a.mid);
+    const expired = b.queue[0] < b.start;
+    const early = b.output.at(-1) !== a.output.at(-1) && !expired;
+    const label = index + 1 < data.k ? '读入中' : data.k < 3 ? 'k = ' + data.k : `当前窗口 · k = ${data.k}`;
+    return board(data.a, a.start, index, label, expired ? b.queue[0] : early ? a.queue[0] : -1, expired ? '已过期' : '');
+  }
+
+  const headings = {
+    window: ['队列状态 <small>值<sub>下标</sub></small>', '已输出的最小值'],
+    power: ['前缀函数 π', '当前前缀的重复次数'],
+    inversions: ['本轮新增逆序对', '累计逆序对'],
+    topo: ['取出前的候选顺序', '已输出的顶点']
+  };
+
+  function rows(result, index) {
+    const { id, data } = result;
+    const ref = result.reference.steps[index];
+    const values = xs => xs.map(x => `<span>${x}</span>`).join('');
+    return [ref, result.actual.steps[index]].map((s, i) => {
+      let state;
+      if (id === 'window') {
+        state = s.queue.map(j => `<span class="${j < s.start ? 'wrong' : ''}">${data.a[j]}<sub>${j}</sub></span>`).join('');
+      } else if (id === 'power') {
+        state = values(s.pi) + `<em>p = ${s.p}</em>`;
+      } else if (id === 'inversions') {
+        state = values(['+' + s.delta]);
+      } else state = values(s.ready);
+      const output = s.output.map((value, j) => {
+        const style = i && ref.output[j] !== value ? 'wrong' : j === s.output.length - 1 ? 'last' : '';
+        return `<span class="${style}">${value}</span>`;
+      }).join('');
+      return `<tr><th scope="row"><div class="row-name">${i ? '待测' : '参考'}写法</div></th>
+        <td><div class="tokens">${state}</div></td>
+        <td><div class="tokens output">${output || '<em>未满窗口</em>'}</div></td></tr>`;
+    }).join('');
+  }
+
+  function diagnosis(result) {
+    const { id, mode, failed, first, expected, data } = result;
+    if (!failed) {
+      const message = mode === 'keep' ? '相等的值可以同时留在队列中。较早的下标先过期，较晚的仍在，最小值不变。'
+        : mode === 'correct' ? '参考算法与独立朴素解的完整输出一致。可以继续自动搜索，扩大核对范围。'
+        : '这一组输入未暴露错误。试试自动找反例，再观察哪一步开始出错。';
+      return ['本例输出一致', message];
+    }
+    const a = result.reference.steps[first], b = result.actual.steps[first];
+    if (id === 'window') {
+      const j = mode === 'late' ? b.queue[0] : a.queue[0];
+      return [`第 ${a.output.length} 个窗口首次出错`,
+        `窗口覆盖下标 [${a.start}, ${a.i}]。下标 ${j} ${mode === 'late' ? '已过期，却仍留在队首' : '仍在窗口内，却被提前移除'}，最小值应为 ${a.output.at(-1)}，待测写法输出了 ${b.output.at(-1)}。`];
+    }
+    if (id === 'power') {
+      const j = a.pi.findIndex((value, i) => value !== b.pi[i]);
+      const cause = mode === 'floor' ? `串长 ${data.s.length} 不能被最短周期 ${a.p} 整除，末尾还剩 ${data.s.length % a.p} 个字符。`
+        : `失配直接归零，第一次漏掉了 π[${j}] = ${a.pi[j]}，最终得到的周期为 ${b.p}，正确周期为 ${a.p}。`;
+      return ['完整重复次数出错', cause + `应输出 ${expected[0]}，实际输出 ${b.output[0]}。`];
+    }
+    if (id === 'inversions') {
+      const cause = mode === 'equal' ? '左右两段出现相等的值，相等不构成逆序。' : '一个右段元素可以同时小于多个左段剩余元素。';
+      return [`第 ${first + 1} 次归并首次出错`, cause + `本轮应新增 ${a.delta} 对，待测写法新增了 ${b.delta} 对。`];
+    }
+    return [`第 ${first + 1} 个顶点首次出错`, `当前有 ${a.ready.join('、')} 可选。取 ${b.u} 仍能得到合法拓扑序，但取 ${a.u} 才能使字典序最小。`];
+  }
+
+  const theory = {
+    window: [
+      '队首是窗口内最小值。先删除下标不大于 i − k 的元素，再从队尾删掉不小于新值的元素。新值更晚过期，旧值不会再单独成为最小值。下标从 0 开始。',
+      '每个下标入队一次，至多出队一次。环形队列总时间 O(n)，辅助空间 O(k)。朴素解逐窗口扫描，时间 O((n − k + 1)k)。'
+    ],
+    power: [
+      'π[i] 是前缀 s[0..i] 的最长相等真前后缀长度。失配后沿 π[j − 1] 回退，保留仍能继续匹配的最长候选。最短周期 p = n − π[n − 1]，只有整除串长才能用它完整平铺。表中显示当前前缀，最终只比较整串。',
+      '匹配长度的总增长不超过 n，每次回退至少减一。前缀函数时间与空间均为 O(n)。朴素解枚举块长并拼接检查，时间上界 O(n²)。'
+    ],
+    inversions: [
+      '图中蓝色、青色是归并前已排序的两个半段。右段元素严格小于左段首个待取值时，它也小于左段其余值，贡献 mid − i 对。相等时先取左侧。表中记录本轮增量和截至此轮的累计值。',
+      '每层处理 O(n) 个元素，共 O(log n) 层。时间 O(n log n)，辅助空间 O(n)。朴素解枚举所有下标对，时间 O(n²)。'
+    ],
+    topo: [
+      '每轮只能选剩余入度为零的点。两种合法序列首次不同时，选最小候选的那组字典序更小。图显示原始边和本轮选择，表中候选按取出优先级列出。普通队列按读边顺序加入后继。',
+      '每个点进出小根堆各一次，每条边处理一次。时间 O(E + V log V)，建图和堆共用 O(V + E) 空间。朴素解按字典序枚举排列并验边，时间上界 O(V! · (V + E))。'
+    ]
+  };
+
+  function notes(result) {
+    const [why, cost] = theory[result.id];
+    return `<h3>完整输出</h3>
+      <div class="answer">参考与朴素解 <code>${result.expected.join(' ')}</code></div>
+      <div class="answer">待测写法 <code>${result.actual.answer.join(' ')}</code></div>
+      <h3>为什么成立</h3><p>${why}</p><h3>计算开销</h3><p>${cost} 以上均不含输出和回放快照。</p>
+      <h3>自动搜索范围</h3><p>${Lab.topics[result.id].domain}。按长度或顶点数递增，返回遇到的第一个反例。</p>`;
+  }
+  return { icon, scene, headings, rows, diagnosis, notes };
+})();
+
+</script>
+<script>
+const failure={"status": "failed", "stage": "正确性检查", "name": "late", "reason": "第 6 组输出不符，单独重跑得到同一错误。", "case": {"topic": "window", "input": {"a": [0, 1], "k": 1}, "expected": [0, 1], "actual": [0, 0]}, "input": "1\n2 1 0 1\n", "expected": "0 1", "actual": "0 0", "truncated": false};
+const $=id=>document.getElementById(id);
+$('stage').textContent=failure.stage;
+$('title').textContent=failure.name+' 未通过检查';
+$('reason').textContent=failure.reason;
+for(const k of ['input','expected','actual'])$(k).textContent=failure[k]||'（无输出）';
+$('note').textContent=failure.truncated?'仅预览前 512 个字符，点击标题下载完整文本。':'点击标题可下载复现材料。';
+if(failure.case){
+  const {topic,input,actual}=failure.case, info=Lab.topics[topic];
+  $('case').hidden=$('replay').hidden=false;
+  $('topic').textContent=info.name;
+  $('stateTitle').innerHTML=View.headings[topic][0];$('outputTitle').textContent=View.headings[topic][1];
+  const modes=Object.keys(info.modes),same=r=>JSON.stringify(r.actual.answer)===JSON.stringify(actual);
+  for(const m of modes)$('mode').add(new Option(info.modes[m][0],m));
+  $('mode').value=modes.find(m=>same(Lab.compare(topic,m,input)))||'correct';
+  let result,step;
+  function draw(i){
+    const last=result.actual.steps.length-1;
+    step=Math.max(0,Math.min(i,last));
+    $('current').textContent=step+1;$('total').textContent=last+1;
+    $('timeline').max=last;$('timeline').value=step;$('timeline').disabled=!last;
+    $('timeline').style.setProperty('--pct',(last?100*step/last:100)+'%');
+    $('scene').innerHTML=View.scene(result,step);$('rows').innerHTML=View.rows(result,step);
+    $('prev').disabled=step===0;$('next').disabled=step===last;$('jump').disabled=!result.failed;
+  }
+  function update(){
+    result=Lab.compare(topic,$('mode').value,input);
+    $('match').textContent=same(result)?'该写法在本例中产生了同样的错误输出。':'这项模拟与程序实测输出不同。';
+    const [title,why]=View.diagnosis(result);
+    $('diagnosis').textContent='模拟结果 · '+title;$('explain').textContent=why;
+    draw(result.failed?result.first:result.actual.steps.length-1);
+  }
+  $('mode').onchange=update;$('timeline').oninput=e=>draw(Number(e.target.value));
+  $('prev').onclick=()=>draw(step-1);$('next').onclick=()=>draw(step+1);$('jump').onclick=()=>draw(result.first);
+  update();
+}
+</script></html>

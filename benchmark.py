@@ -12,12 +12,13 @@ import time
 
 from src.cases import SHAPES, make_case
 from src.fit import fit
+from src import checks, tasks
 
 ROOT = Path(__file__).resolve().parent
 METRICS = ['us', 'comparisons', 'swaps', 'rss']
 
 
-def sample(exe, data, expected, limit, tmp):
+def execute(exe, data, limit, tmp):
     # GNU time 只包住目标进程，分别记录每次运行的 RSS 峰值。
     rss = tmp / 'rss'
     command = ['/usr/bin/time', '-f', '%M', '-o', str(rss), str(exe)]
@@ -36,14 +37,27 @@ def sample(exe, data, expected, limit, tmp):
     elapsed = time.perf_counter_ns() - start
     if proc.returncode:
         raise RuntimeError(f'程序异常退出 {proc.returncode}，{err[:240].decode(errors="replace")}')
-    if expected is not None and output.split() != str(expected).encode().split():
-        raise ValueError(f'输出错误，期望 {str(expected)[:90]!r}，实际 {output[:90]!r}')
+    return output.decode('utf-8', errors='replace'), err, elapsed
+
+
+class WrongAnswer(ValueError):
+    def __init__(self, output):
+        super().__init__('程序输出与参考答案不一致')
+        self.output = output
+
+
+def sample(exe, data, expected, limit, tmp, batch=False):
+    output, err, elapsed = execute(exe, data, limit, tmp)
+    if expected is not None:
+        passed = checks.valid_line(output, expected) if batch else output.split() == str(expected).split()
+        if not passed:
+            raise WrongAnswer(output)
     marker = re.search(rb'^ALGOLENS (\d+) (\d+) (\d+)\r?$', err, re.M)
     comparisons = swaps = None
     if marker:
         elapsed, comparisons, swaps = map(int, marker.groups())
     return {'us': elapsed / 1000, 'comparisons': comparisons, 'swaps': swaps,
-            'rss': int(rss.read_text().strip()), 'clock': '核心计时' if marker else '进程计时'}
+            'rss': int((tmp / 'rss').read_text().strip()), 'clock': '核心计时' if marker else '进程计时'}
 
 
 def bench(args):
@@ -55,12 +69,19 @@ def bench(args):
     if not 1 <= args.repeat <= 50 or args.timeout <= 0:
         raise ValueError('重复次数应为 1 到 50，时限须为正')
     shapes, generate = SHAPES, make_case
-    if args.cases:
+    small_sizes = [2, 3, 5, 8]
+    if args.task:
+        shapes = tasks.SHAPES[args.task]
+        def generate(n, shape, seed):
+            return tasks.generate(args.task, n, shape, seed)
+    elif args.cases:
         adapter = runpy.run_path(str(args.cases))
         shapes, generate = adapter['SHAPES'], adapter['make_case']
+        small_sizes = adapter.get('CHECK_SIZES', small_sizes)
     if not shapes or len(set(shapes)) != len(shapes):
         raise ValueError('生成器至少应提供一种分布，名称不可重复')
-    result = {'names': names, 'sizes': args.sizes, 'repeat': args.repeat,
+    result = {'status': 'completed', 'task': args.task, 'preflight': [],
+              'names': names, 'sizes': args.sizes, 'repeat': args.repeat,
               'seed': args.seed, 'shapes': shapes, 'series': [], 'checked': 0, 'runs': 0,
               'compiler': subprocess.check_output(['g++', '--version'], text=True).splitlines()[0]}
     slowest = {}
@@ -69,18 +90,30 @@ def bench(args):
         for i, src in enumerate(args.sources):
             exe = tmp / f'program{i}'
             subprocess.run(['g++', '-std=c++17', '-O2', str(src.resolve()), '-o', str(exe)], check=True)
+            def run(data):
+                return execute(exe, data, args.timeout, tmp)[0]
+            try:
+                verdict = (checks.batch_check(args.task, run) if args.task
+                           else checks.adapter_check(generate, shapes, small_sizes, args.seed, run))
+            except checks.Failure as exc:
+                checks.write_failure(args.out, names[i], exc, '正确性检查')
+                raise RuntimeError(f'{names[i]} 未通过核对。{exc} 详见 {args.out}/index.html') from exc
+            result['preflight'].append(verdict)
+            print(f'{names[i]} 完成 {verdict["count"]} 组小规模核对', flush=True)
         for shape in shapes:
             series = [{'name': name, 'shape': shape, 'points': []} for name in names]
             for n in args.sizes:
                 data, expected = generate(n, shape, args.seed + n)
                 for i, entry in enumerate(series):
                     try:
-                        samples = [sample(tmp / f'program{i}', data, expected, args.timeout, tmp)
+                        samples = [sample(tmp / f'program{i}', data, expected, args.timeout, tmp, bool(args.task))
                                    for _ in range(args.repeat)]
                     except (RuntimeError, ValueError) as exc:
-                        args.out.mkdir(parents=True, exist_ok=True)
-                        (args.out / 'failure.txt').write_text(data, encoding='utf-8')
-                        raise RuntimeError(f'{entry["name"]}，{shape} n={n}，{exc}。输入见 {args.out}/failure.txt') from exc
+                        failure = checks.Failure(f'{shape}，n = {n}，{exc}', data,
+                                                 str(expected) if expected is not None else '未提供',
+                                                 getattr(exc, 'output', ''))
+                        checks.write_failure(args.out, entry['name'], failure, '规模扩展检查')
+                        raise RuntimeError(f'{entry["name"]}，{failure}。见 {args.out}/index.html') from exc
                     result['runs'] += args.repeat
                     result['checked'] += args.repeat if expected is not None else 0
                     point = {'n': n, 'times': [x['us'] for x in samples]}
@@ -101,27 +134,38 @@ def bench(args):
     return result
 
 
+def write_report(data, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, ensure_ascii=False, allow_nan=False)
+    (folder / 'results.json').write_text(payload, encoding='utf-8')
+    # 数据直接内嵌，离线 file:// 也能查看，不依赖 fetch 或本地服务。
+    page = (ROOT / 'src/report.html').read_text(encoding='utf-8')
+    page = page.replace('/*DATA*/null', payload.replace('<', r'\u003c'))
+    (folder / 'index.html').write_text(page, encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('sources', nargs='*', type=Path, default=[ROOT / 'examples/quick.cpp', ROOT / 'examples/heap.cpp'])
-    parser.add_argument('--cases', type=Path, help='提供 SHAPES 和 make_case 的本地 Python 脚本')
+    parser.add_argument('sources', nargs='*', type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--cases', type=Path, help='提供 SHAPES 和 make_case 的本地 Python 脚本')
+    mode.add_argument('--task', choices=list(tasks.SHAPES), help='复用 CounterLab 的题型与批量输入协议')
     parser.add_argument('--sizes', type=int, nargs='+', default=[128, 256, 512, 1024, 2048, 4096, 8192])
     parser.add_argument('--repeat', type=int, default=5)
     parser.add_argument('--timeout', type=float, default=3)
     parser.add_argument('--seed', type=int, default=20261212)
     parser.add_argument('--out', type=Path, default=ROOT / 'out')
     args = parser.parse_args()
+    if not args.sources:
+        if args.cases:
+            parser.error('自定义题目须指定 C++ 源文件')
+        args.sources = ([ROOT / 'examples' / (args.task + '.cpp')] if args.task
+                        else [ROOT / 'examples/quick.cpp', ROOT / 'examples/heap.cpp'])
     try:
         data = bench(args)
     except (RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, str(exc) + '\n')
-    args.out.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(data, ensure_ascii=False, allow_nan=False)
-    (args.out / 'results.json').write_text(payload, encoding='utf-8')
-    # 数据直接内嵌，离线 file:// 也能查看，不依赖 fetch 或本地服务。
-    page = (ROOT / 'src/report.html').read_text(encoding='utf-8')
-    page = page.replace('/*DATA*/null', payload.replace('<', r'\u003c'))
-    (args.out / 'index.html').write_text(page, encoding='utf-8')
+    write_report(data, args.out)
     print(f"完成 {data['runs']} 次测量，校验 {data['checked']} 次，报告 {args.out}/index.html")
 
 

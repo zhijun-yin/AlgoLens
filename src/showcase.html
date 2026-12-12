@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoLens · 从反例到性能</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#19233c;--blue:#3858d8;--muted:#61708a;--green:#00846c;--edge:#dee4ee}
+body{font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;margin:0;background:#f4f6fa;color:var(--ink)}
+header{background:white;border-bottom:1px solid var(--edge)}
+main,.bar{width:min(1136px,93%);margin:auto}
+.row,.bar,.brand,nav,.io,.facts,.options{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.bar,.row{justify-content:space-between}.bar{padding:17px 0}.brand{font-size:22px;letter-spacing:-.8px;font-weight:750;gap:10px}.brand span{color:#70809d;font-size:15px;font-weight:550;letter-spacing:.1px}
+nav{gap:22px}a{text-decoration:none;font-size:14px;font-weight:600;color:var(--blue)}nav a{color:#475776}a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:31px;line-height:1.4;margin:28px 0 7px}p,small{color:var(--muted)}small{font-size:13px}h2{font-size:19px}h3{font-size:15px}
+.grid{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin:23px 0 18px}
+article,section{background:white;border:1px solid var(--edge);border-radius:17px;padding:22px 25px;min-width:0}
+.badge{font-size:12px;font-weight:650;padding:4px 10px;border-radius:6px;color:var(--green);background:#e0f5ed}.error{background:#ffebe5;color:#c04932}
+code{font:normal 16px/1.55 Consolas,monospace;font-variant-ligatures:none}
+.snippet{display:block;background:#182642;color:#e1eaff;padding:15px;margin:17px 0 13px;border-radius:9px;font-size:clamp(13px,1.3vw,17px);white-space:pre;overflow:auto}
+mark{background:#274d56;color:#9af7ce;font-weight:bold;border-radius:4px;padding:2px 4px}
+article:first-child mark{background:#633e49;color:#ffb5a1}
+article p{font-size:14px}.io{margin:12px 0 18px;gap:10px}
+.io span{display:flex;gap:9px;align-items:center;padding:6px 10px;background:#f2f5fa;border-radius:7px;font-size:13px;color:#46536d}
+.io span b{font-size:16px;color:var(--ink)}.io span code{font-size:15px}
+.io .bad{background:#fff0ed;color:#b24835}
+article{display:flex;flex-direction:column}article a{margin-top:auto}
+select,button{border:1px solid #d6deed;border-radius:8px;background:white;padding:8px 12px;color:#334262;cursor:pointer;font:550 14px "Segoe UI","Microsoft YaHei",sans-serif}
+.options{gap:6px}.options button{border:0;padding:9px 13px}.options .active{background:#e9eeff;color:var(--blue)}
+.choice{margin:21px 0 17px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px}input{width:100%;accent-color:var(--blue);margin:0}
+.choice strong{min-width:151px;text-align:right;font:600 16px Consolas,monospace}
+.graph{display:grid;grid-template-columns:minmax(0,1fr) 208px;align-items:center;gap:32px}
+.track{background:#f0f3f9;border-radius:5px;height:14px;margin-top:7px;overflow:hidden}.track div{border-radius:5px;background:#657af0;min-width:2px;height:100%}
+#fBar{background:var(--green)}.measure+.measure{margin-top:16px}.measure b{font-size:18px}
+.factor{padding:18px 10px;border-radius:12px;background:#edf2ff;text-align:center;color:#2f4db6}
+.factor b{font-size:28px;display:block}.factor small{color:#4661bd}
+.note{padding-top:16px;margin-top:20px;border-top:1px solid var(--edge);font-size:13px}
+footer{margin:19px 0 40px;color:var(--muted);font-size:14px}
+details{background:white;border:1px solid var(--edge);padding:14px 22px;border-radius:14px}
+summary{cursor:pointer;color:#293b5d;font-weight:bold}details p{margin-top:12px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}.graph{grid-template-columns:1fr;gap:18px}.bar{gap:8px}nav{gap:14px}.choice{grid-template-columns:auto 1fr}.choice input{grid-column:1/-1;grid-row:2}h1{font-size:24px}.options{flex-wrap:wrap}article,section{padding:17px}.io{gap:5px}h2{font-size:17px}.factor{padding:8px}.row{gap:8px}}
+</style>
+<header><div class="bar"><div class="brand"><svg width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#405ee4"/><path d="M9 28 16 14 22 22 31 9" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30" cy="29" r="3" fill="#85f1da"/></svg>AlgoLens<span>×　CounterLab</span></div>
+<nav><a href="demo/index.html">排序实验</a><a href="demo/sum/index.html">求和实验</a><a href="#guide">接入我的 C++ 程序 ↓</a></nav></div></header>
+<main><h1>一个等号，怎样影响滑动窗口？</h1>
+<p>用一个真实失败用例定位边界错误。修正后，再让单调队列和逐窗扫描处理同一批输入。</p>
+<div class="grid">
+<article>
+<div class="row"><h2>01　队首晚一步过期</h2><span class="badge error">未通过预检</span></div>
+<code class="snippet">while (!q.empty() &amp;&amp; q.front() <mark>&lt;</mark> i - k)
+    q.pop_front();</code>
+<p id="fail"></p><div class="io" id="io"></div>
+<a href="demo/failure/index.html">回放反例与下载输入　→</a>
+</article>
+<article>
+<div class="row"><h2>02　及时移除过期下标</h2><span class="badge">已通过预检</span></div>
+<code class="snippet">while (!q.empty() &amp;&amp; q.front() <mark>&lt;=</mark> i - k)
+    q.pop_front();</code>
+<p>下标 i − k 已在窗口左边界之外。修正后的单调队列与逐窗扫描各自通过同一套小规模用例。</p>
+<div class="io"><span>每份程序核对 <b id="count"></b> 组</span><span>计时 <b id="runs"></b> 次</span></div>
+<a href="demo/window/index.html">查看增长曲线与测量明细　→</a>
+</article></div>
+<section><div class="row"><h2>03　同样的输出，多少次比较？</h2>
+<div class="options"><select id="shape" aria-label="数据分布"></select><button id="cmp" class="active">比较次数</button><button id="time">核心耗时</button></div></div>
+<div class="choice"><label for="size">输入规模</label><input id="size" type="range" min="0"><strong id="n"></strong></div>
+<div class="graph"><div>
+<div class="measure"><div class="row"><h3>逐窗扫描</h3><b id="slow"></b></div><div class="track"><div id="sBar"></div></div></div>
+<div class="measure"><div class="row"><h3>单调队列</h3><b id="fast"></b></div><div class="track"><div id="fBar"></div></div></div></div>
+<div class="factor"><small>逐窗扫描 / 单调队列</small><b id="ratio"></b></div>
+</div><p id="why" class="note"></p></section>
+<footer><details id="guide"><summary>怎样测试自己的程序？</summary><p>在 Windows 中双击同目录的 <code>lab.cmd</code>。选择题型与可信的 C++ 源码，点击「开始实验」。使用本机 Python 和 WSL Ubuntu 24.04，运行后自动打开报告。内置四题首行都读组数 T，每组输出一行。可先点击「载入错误示例」试运行。</p><p>其他题目可使用自定义 Python 生成器提供标准输入和答案。所有测量在本地运行，源码没有上传。请勿打开不信任的程序。计时结果受环境影响，有限样本不能证明复杂度。</p></details>
+<p style="margin-top:12px">上方展示一次已保存的实测。示意代码只突出比较条件，完整 C++ 实现包含队列判空。</p></footer>
+</main>
+<script>
+const exp=/*EXPERIMENT*/null;
+const $=id=>document.getElementById(id), fmt=x=>x.toLocaleString('zh-CN',{maximumFractionDigits:3});
+const d=exp.window,r=exp.failure;
+$('count').textContent=fmt(d.preflight[0].count);$('runs').textContent=d.runs;
+$('fail').textContent=r.reason+'数组 ['+r.case.input.a.join(', ')+'] 的窗口大小是 '+r.case.input.k+'，第二个窗口已经不含第一个数。';
+for(const [label,key] of [['参考','expected'],['待测','actual']]){
+  const el=document.createElement('span');el.className=key==='actual'?'bad':'';
+  el.textContent=label+'　[ '+r.case[key].join(', ')+' ]';$('io').append(el);
+}
+d.shapes.forEach(s=>$('shape').add(new Option(s,s)));
+$('shape').value='升序';$('size').max=d.sizes.length-1;$('size').value=d.sizes.length-1;
+let m='comparisons';
+function draw(){
+ const i=+$('size').value,n=d.sizes[i],k=Math.max(1,Math.floor(n/4));
+ const [fast,slow]=d.series.filter(s=>s.shape===$('shape').value).map(s=>s.points[i][m]);
+ const unit=m==='us'?' µs':' 次';
+ $('n').textContent='n = '+n+'   k = '+k;
+ $('slow').textContent=fmt(slow)+unit;$('fast').textContent=fmt(fast)+unit;
+ $('sBar').style.width=slow/Math.max(fast,slow)*100+'%';$('fBar').style.width=fast/Math.max(fast,slow)*100+'%';
+ $('ratio').textContent=fmt(+(slow/fast).toFixed(2))+' ×';
+ $('why').textContent=m==='us'?'实测 solve 函数耗时，每组重复 '+d.repeat+' 次取中位数，包含计数开销。横条按比例显示，最短保留 2 像素。':
+ '扫描 '+fmt(n-k+1)+' 个窗口，每窗比较 '+fmt(k-1)+' 次。单调队列中，每个下标只入队一次、最多出队一次。这里仅统计候选数值的大小比较，横条最短保留 2 像素。';
+ $('cmp').classList.toggle('active',m==='comparisons');$('time').classList.toggle('active',m==='us');
+ document.querySelector('section h2').textContent=m==='us'?'03　同样的输出，耗时多少？':'03　同样的输出，多少次比较？';
+}
+$('size').oninput=$('shape').onchange=draw;
+$('cmp').onclick=()=>{m='comparisons';draw()};$('time').onclick=()=>{m='us';draw()};
+document.querySelector('a[href="#guide"]').onclick=()=>{$('guide').open=true};
+draw();
+</script></html>

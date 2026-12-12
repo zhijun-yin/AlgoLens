@@ -1,0 +1,1 @@
+{"status": "failed", "stage": "正确性检查", "name": "late", "reason": "第 6 组输出不符，单独重跑得到同一错误。", "case": {"topic": "window", "input": {"a": [0, 1], "k": 1}, "expected": [0, 1], "actual": [0, 0]}, "input": "1\n2 1 0 1\n", "expected": "0 1", "actual": "0 0", "truncated": false}
