@@ -1,6 +1,6 @@
 # AlgoLens × CounterLab · 从反例到性能
 
-**[打开双实验演示](index.html)**，或在 Windows 上双击 [lab.cmd](lab.cmd) 选择自己的 C++ 源文件。桌面入口需要 Windows Python 3.12 以上、Tkinter、WSL Ubuntu 24.04 及下文的 Linux 工具链。新版桌面入口每次在 `out` 下新建独立目录，完成后自动打开 HTML 结果。只运行自己信任的程序和生成器。
+**[下载仓库后打开本地演示](index.html)**，或在 Windows 上双击 [lab.cmd](lab.cmd) 选择自己的 C++ 源文件。桌面入口需要 Windows Python 3.12 以上、Tkinter、WSL Ubuntu 24.04 及下文的 Linux 工具链。桌面程序每次在 `out` 下新建独立目录，完成后自动打开 HTML 结果。只运行自己信任的程序和生成器。
 
 ![预检和性能对照](docs/lab.png)
 
@@ -87,4 +87,4 @@ WSL 下 14 项测试通过，包括四个大规模参考解逐一对照全部 27
 
 日常使用不依赖浏览器自动化。可选验收脚本需要 Chrome、Node.js 22 和 Playwright。安装 `npm install --no-save --package-lock=false playwright@1.62.1` 后执行 `node scripts/check-ui.cjs`。加 `--capture` 会更新 README 的实际截图。
 
-项目由用户提出数据结构课程大作业需求并选择实施方向。OpenAI Codex 参与方案设计、代码、验证、截图和本说明编写。学生的独立检查、修改与反思还需按实际完成情况记录。当前为本地可运行版本。
+OpenAI Codex 参与了反例预检、C++ 性能测量的设计与实现，也协助编写测试、生成截图和整理文档。
